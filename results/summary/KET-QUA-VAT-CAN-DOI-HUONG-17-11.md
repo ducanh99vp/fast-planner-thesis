@@ -2,6 +2,8 @@
 
 Bước 2 sau vận tốc không đều (xem `KET-QUA-VAN-TOC-KHONG-DEU-14-11.md`).
 
+Phần tiếp (18–28/11: một cấu hình cho ba loại vật cản, các sửa đổi W, B, R, A, X, G, D, E): `KET-QUA-BUOC-2-28-11.md`.
+
 ## Kịch bản
 
 - Mỗi vật cản có đồng hồ riêng 1–3 s (ngẫu nhiên); hết giờ thì bốc hướng đích mới, đều trong 0–360°.
