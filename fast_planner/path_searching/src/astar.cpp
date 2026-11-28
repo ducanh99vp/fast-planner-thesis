@@ -174,7 +174,7 @@ int Astar::search(Eigen::Vector3d start_pt, Eigen::Vector3d end_pt, bool dynamic
             if (t_arr <= dyn_soft_tmax_) {
               double dmin = 1e9;
               for (double dt = -1.0; dt <= 1.0 + 1e-6; dt += 0.5)
-                dmin = std::min(dmin, edt_environment_->sdf_map_->dynPredMinDist(pro_pos, t_base_ + std::max(0.0, t_arr + dt)));
+                dmin = std::min(dmin, edt_environment_->sdf_map_->dynPredMinDist(pro_pos, t_base_ + std::max(0.0, t_arr + dt), true));   // [CD2 25/11 A] lop goi = duong toan cuc
               if (dmin < dyn_soft_r_) { step *= 1.0 + dyn_soft_w_; ++n_dyn_pen_; }
             }
           }

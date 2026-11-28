@@ -91,6 +91,27 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
   node_.param("sdf_map/dyn_unc_iso", mp_.dyn_unc_iso_, false);       // [CD2 17/11 buoc 2]
   node_.param("sdf_map/dyn_reflect_both", mp_.dyn_reflect_both_, false);   // [CD2 17/11 buoc 2]
   if (mp_.dyn_reflect_both_) ROS_WARN("[CD2 hai nhanh] du doan phan xa o vat can tinh: giu ca nhanh di thang");
+  node_.param("sdf_map/dyn_ct", mp_.dyn_ct_, false);                 // [CD2 25/11] nhanh re tiep
+  node_.param("sdf_map/dyn_ct_wmin", mp_.dyn_ct_wmin_, 0.2);
+  node_.param("sdf_map/dyn_ct_turn", mp_.dyn_ct_turn_, M_PI);
+  node_.param("sdf_map/dyn_ct_wjump", mp_.dyn_ct_wjump_, 3.0);
+  node_.param("sdf_map/dyn_ct_range", mp_.dyn_ct_range_, -1.0);    // [CD2 25/11 A] <= 0 = moi vat can (nhu ban dau)
+  node_.param("sdf_map/dyn_ct_global", mp_.dyn_ct_global_, true);  // [CD2 25/11 A] true = nhu ban dau
+  if (mp_.dyn_ct_)
+    ROS_WARN("[CD2 re tiep] them nhanh du doan RE TIEP: vat can re >= %.2f rad/s giu toc do re (tran dyn_unc_acc / toc do), "
+             "toi da %.0f do; doi huong > %.1f rad/s = bat lai; chi vat can cach UAV <= %.1f m (<= 0: moi vat can); "
+             "duong toan cuc %s nhanh re tiep", mp_.dyn_ct_wmin_, mp_.dyn_ct_turn_ * 180.0 / M_PI, mp_.dyn_ct_wjump_,
+             mp_.dyn_ct_range_, mp_.dyn_ct_global_ ? "CO xet" : "BO QUA");
+  /* [CD2 23/11] Bien vung vat can (nguoi dung chot 23/11, thay quyet dinh 03/11): bien chi la quy uoc cua kich ban de
+     giu vat can trong vung thu, nen bo du doan duoc biet. Gia tri lay tu CUNG tham so dyn_xy_x/dyn_xy_y cap cho
+     obj_generator (xem kino_algorithm.xml). */
+  bool dyn_bound;
+  node_.param("sdf_map/dyn_bound", dyn_bound, false);
+  node_.param("sdf_map/dyn_bound_x", mp_.dyn_bound_x_, -1.0);
+  node_.param("sdf_map/dyn_bound_y", mp_.dyn_bound_y_, -1.0);
+  if (!dyn_bound) mp_.dyn_bound_x_ = mp_.dyn_bound_y_ = -1.0;
+  else ROS_WARN("[CD2 bien] du doan biet bien vung vat can: |x| <= %.2f, |y| <= %.2f (tam, tru 0.1)",
+                mp_.dyn_bound_x_ - 0.1, mp_.dyn_bound_y_ - 0.1);
   if (mp_.dyn_unc_acc_ > 0.0)
     ROS_WARN("[CD2 bat dinh] vung bat dinh %s: e(tau) = min(0.5 * %.2f * tau^2, %.2f m)",
              mp_.dyn_unc_iso_ ? "HINH TRON (moi huong nam ngang)" : "doc huong chuyen dong", mp_.dyn_unc_acc_, mp_.dyn_unc_max_);
@@ -797,7 +818,7 @@ void SDFMap::dynObjCallback(const visualization_msgs::MarkerConstPtr& msg) {
   const Eigen::Vector3d sc(msg->scale.x, msg->scale.y, msg->scale.z);
   auto it = dyn_objs_.find(msg->id);
   if (it == dyn_objs_.end()) {
-    dyn_objs_[msg->id] = DynObjState{c, sc, Eigen::Vector3d::Zero(), msg->type, t, false};
+    dyn_objs_[msg->id] = DynObjState{c, sc, Eigen::Vector3d::Zero(), msg->type, t, false, 0.0, -1e9};
     return;
   }
   DynObjState& o = it->second;
@@ -805,7 +826,21 @@ void SDFMap::dynObjCallback(const visualization_msgs::MarkerConstPtr& msg) {
   if (dt < 0.0) return;   // [CD2 03/11] tin cu hon tin da doc: bo
   if (dt > 1e-4) {
     const Eigen::Vector3d v = (c - o.c) / dt;
+    const Eigen::Vector3d v_cu = o.v;
     o.v = o.has_v ? Eigen::Vector3d(0.6 * o.v + 0.4 * v) : v;
+    /* [CD2 25/11] Toc do re = goc giua hai van toc (da lam muot) lien tiep / dt. Goc doi qua nhanh (> dyn_ct_wjump_)
+       la bat lai (cham cot, vat can khac, bien): dat w = 0 va bo qua 0,3 s sau do, vi van toc lam muot con dang
+       chuyen tu huong cu sang huong moi (neu khong se doc thanh mot cu re gia). */
+    if (o.has_v) {
+      const double s0 = v_cu.head<2>().norm(), s1 = o.v.head<2>().norm();
+      if (s0 > 0.1 && s1 > 0.1) {
+        const double wi = std::atan2(v_cu(0) * o.v(1) - v_cu(1) * o.v(0), v_cu(0) * o.v(0) + v_cu(1) * o.v(1)) / dt;
+        if (std::abs(wi) > mp_.dyn_ct_wjump_) { o.w = 0.0; o.t_jump = t; }
+        else if (t - o.t_jump > 0.3) o.w = 0.7 * o.w + 0.3 * wi;
+      } else {
+        o.w = 0.0;
+      }
+    }
     o.has_v = true;
   }
   o.c = c; o.scale = sc; o.type = msg->type; o.t = t;
@@ -914,12 +949,14 @@ bool SDFMap::footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c) {
    deu lay min tren tat ca cac muc nen ca hai nhanh deu la vat can. Truoc diem tach hai nhanh trung nhau. */
 void SDFMap::updateDynPred() {
   dyn_pred_.clear();
+  dyn_pred_n_ct_ = 0;   // [CD2 25/11 A]
   if (mp_.dyn_pred_T_ <= 0.0 || dyn_objs_.empty()) return;
   const double tnow = ros::Time::now().toSec(), dt = 0.05;
   struct St {
     const DynObjState* o;
     int id, n_px, n_pair;
     Eigen::Vector3d c, v;
+    double w, quay;   // [CD2 25/11] the gioi re tiep: toc do re (rad/s) va goc da re; the gioi chinh: 0
   };
   std::vector<St> st;
   double t0 = tnow;
@@ -929,63 +966,159 @@ void SDFMap::updateDynPred() {
     const DynObjState& o = kv.second;
     if (tnow - o.t > 0.5) continue;
     const Eigen::Vector3d v = o.has_v ? Eigen::Vector3d(o.v(0), o.v(1), 0.0) : Eigen::Vector3d::Zero();
-    st.push_back(St{&o, kv.first, 0, 0, o.c + v * (t0 - o.t), v});
+    st.push_back(St{&o, kv.first, 0, 0, o.c + v * (t0 - o.t), v, 0.0, 0.0});
     DynPred p;
     p.t0 = t0; p.dt = dt; p.type = o.type; p.half = 0.5 * o.scale;
     p.id = kv.first; p.v0 = v;   // [CD2 13/11]
     p.c.push_back(st.back().c);
     dyn_pred_.push_back(p);
   }
+  const std::vector<St> st0 = st;   // [CD2 25/11] trang thai dau, cho the gioi re tiep
   const int n = (int)std::ceil(((tnow - t0) + mp_.dyn_pred_T_) / dt);
-  std::vector<Eigen::Vector3d> prev(st.size());
   struct Nhanh { size_t src; int k0; Eigen::Vector3d c, v; std::vector<Eigen::Vector3d> path; };   // [CD2 17/11]
   std::vector<Nhanh> nhanh;
-  for (int k = 1; k <= n; ++k) {
-    for (size_t i = 0; i < st.size(); ++i) {
-      St& s = st[i];
-      prev[i] = s.c;
-      Eigen::Vector3d nx = s.c + s.v * dt;
-      if (mp_.dyn_reflect_ && s.v.norm() > 1e-3 && footHitsStatic(*s.o, nx)) {
-        if (s.n_px < 2) {
-          ROS_INFO_THROTTLE(0.5, "[CD2 P3] du doan theo thoi gian: vat can %d cham vat can tinh tai (%.2f, %.2f) sau %.2f s -> phan xa",
-                            s.id, nx(0), nx(1), k * dt - (tnow - t0));
-          if (mp_.dyn_reflect_both_ && s.n_px == 0) nhanh.push_back(Nhanh{i, k, nx, s.v, {}});   // nhanh di thang, tu buoc k
-          ++s.n_px; s.v = -s.v; nx = s.c + s.v * dt;
-          if (footHitsStatic(*s.o, nx)) nx = s.c;
-        } else {
-          nx = s.c;
+  /* [CD2 23/11] Bien vung vat can, dung luat LinearObjModel::update cua obj_generator: tam vuot +-(B - 0.1) thi dat
+     lai bang +-(B - 0.1) va dao dau thanh phan van toc theo truc do. Chi dao khi van toc dang huong RA ngoai (vi tri
+     ngoai bien do ngoai suy lui t0 < o.t ngay sau mot lan bat that thi van toc da huong vao, khong dao lai). Khong
+     gioi han so lan (3 s khong du di het vung). Khong tach nhanh di thang nhu dyn_reflect_both: vat can KHONG the
+     vuot bien, nen nhanh di thang qua bien la vo ly; kha nang vat can re di truoc khi toi bien da nam trong vung
+     bat dinh. Ap cho ca nhanh phu. */
+  auto bienVung = [&](Eigen::Vector3d& c, Eigen::Vector3d& v) -> bool {
+    bool dao = false;
+    const double B[2] = { mp_.dyn_bound_x_, mp_.dyn_bound_y_ };
+    for (int a = 0; a < 2; ++a) {
+      if (B[a] <= 0.0) continue;
+      const double lim = B[a] - 0.1;
+      if (c(a) > lim && v(a) > 0.0) { c(a) = lim;  v(a) = -v(a); dao = true; }
+      if (c(a) < -lim && v(a) < 0.0) { c(a) = -lim; v(a) = -v(a); dao = true; }
+    }
+    return dao;
+  };
+  /* [CD2 25/11] Vong buoc thoi gian tach thanh ham de chay hai THE GIOI: the gioi chinh (ct = false, van toc khong doi,
+     y het truoc 25/11, ghi vao dyn_pred_[i].c va tao nhanh phu dyn_reflect_both) va the gioi RE TIEP (ct = true, xem
+     chu thich cuoi ham; khong ghi log, khong tao nhanh phu). */
+  auto chay = [&](std::vector<St>& st, bool ct, std::vector<std::vector<Eigen::Vector3d>>& path, std::vector<Nhanh>* nh) {
+    std::vector<Eigen::Vector3d> prev(st.size());
+    for (int k = 1; k <= n; ++k) {
+      for (size_t i = 0; i < st.size(); ++i) {
+        St& s = st[i];
+        prev[i] = s.c;
+        if (ct && s.w != 0.0) {   // [CD2 25/11] quay van toc ngang mot goc w dt (giu toc do)
+          const double a = s.w * dt, ca = std::cos(a), sa = std::sin(a);
+          s.v = Eigen::Vector3d(ca * s.v(0) - sa * s.v(1), sa * s.v(0) + ca * s.v(1), s.v(2));
+          s.quay += std::abs(a);
+          if (s.quay >= mp_.dyn_ct_turn_) s.w = 0.0;
         }
+        Eigen::Vector3d nx = s.c + s.v * dt;
+        if (mp_.dyn_reflect_ && s.v.norm() > 1e-3 && footHitsStatic(*s.o, nx)) {
+          if (s.n_px < 2) {
+            if (!ct)
+              ROS_INFO_THROTTLE(0.5, "[CD2 P3] du doan theo thoi gian: vat can %d cham vat can tinh tai (%.2f, %.2f) sau %.2f s -> phan xa",
+                                s.id, nx(0), nx(1), k * dt - (tnow - t0));
+            if (nh && mp_.dyn_reflect_both_ && s.n_px == 0) nh->push_back(Nhanh{i, k, nx, s.v, {}});   // nhanh di thang, tu buoc k
+            ++s.n_px; s.v = -s.v; s.w = 0.0; nx = s.c + s.v * dt;
+            if (footHitsStatic(*s.o, nx)) nx = s.c;
+          } else {
+            nx = s.c;
+          }
+        }
+        if (bienVung(nx, s.v)) {   // [CD2 23/11]
+          s.w = 0.0;
+          if (!ct)
+            ROS_INFO_THROTTLE(0.5, "[CD2 bien] du doan theo thoi gian: vat can %d cham bien vung tai (%.2f, %.2f) sau %.2f s -> phan xa",
+                              s.id, nx(0), nx(1), k * dt - (tnow - t0));
+        }
+        s.c = nx;
       }
-      s.c = nx;
-    }
-    if (mp_.dyn_pred_pair_)
-      for (size_t i = 0; i < st.size(); ++i)
-        for (size_t j = i + 1; j < st.size(); ++j) {
-          St &a = st[i], &b = st[j];
-          const Eigen::Vector3d d = b.c - a.c;
-          const Eigen::Vector3d tol = 0.5 * (a.o->scale + b.o->scale) - d.cwiseAbs();
-          if (tol.minCoeff() <= 0.0) continue;
-          int m;
-          tol.minCoeff(&m);
-          if (d(m) * (b.v(m) - a.v(m)) >= 0.0) continue;   // dang ra xa nhau: da dao roi
-          if (a.n_pair >= 2 || b.n_pair >= 2) continue;
-          ROS_INFO_THROTTLE(0.5, "[CD2 P3] du doan theo thoi gian: vat can %d va %d dung nhau tai (%.2f, %.2f) sau %.2f s -> ca hai dao chieu",
-                            a.id, b.id, 0.5 * (a.c(0) + b.c(0)), 0.5 * (a.c(1) + b.c(1)), k * dt - (tnow - t0));
-          a.v(m) = -a.v(m); b.v(m) = -b.v(m);
-          a.c = prev[i]; b.c = prev[j];
-          ++a.n_pair; ++b.n_pair;
+      if (mp_.dyn_pred_pair_)
+        for (size_t i = 0; i < st.size(); ++i)
+          for (size_t j = i + 1; j < st.size(); ++j) {
+            St &a = st[i], &b = st[j];
+            const Eigen::Vector3d d = b.c - a.c;
+            const Eigen::Vector3d tol = 0.5 * (a.o->scale + b.o->scale) - d.cwiseAbs();
+            if (tol.minCoeff() <= 0.0) continue;
+            int m;
+            tol.minCoeff(&m);
+            if (d(m) * (b.v(m) - a.v(m)) >= 0.0) continue;   // dang ra xa nhau: da dao roi
+            if (a.n_pair >= 2 || b.n_pair >= 2) continue;
+            if (!ct)
+              ROS_INFO_THROTTLE(0.5, "[CD2 P3] du doan theo thoi gian: vat can %d va %d dung nhau tai (%.2f, %.2f) sau %.2f s -> ca hai dao chieu",
+                                a.id, b.id, 0.5 * (a.c(0) + b.c(0)), 0.5 * (a.c(1) + b.c(1)), k * dt - (tnow - t0));
+            a.v(m) = -a.v(m); b.v(m) = -b.v(m);
+            a.w = 0.0; b.w = 0.0;
+            a.c = prev[i]; b.c = prev[j];
+            ++a.n_pair; ++b.n_pair;
+          }
+      for (size_t i = 0; i < st.size(); ++i) path[i].push_back(st[i].c);
+      if (nh)
+        for (auto& b : *nh) {
+          if (b.k0 < k) { b.c += b.v * dt; bienVung(b.c, b.v); }   // [CD2 23/11] nhanh phu cung bat o bien vung
+          b.path.push_back(b.c);
         }
-    for (size_t i = 0; i < st.size(); ++i) dyn_pred_[i].c.push_back(st[i].c);
-    for (auto& b : nhanh) {
-      if (b.k0 < k) b.c += b.v * dt;
-      b.path.push_back(b.c);
     }
+  };
+  {
+    std::vector<std::vector<Eigen::Vector3d>> path(st.size());
+    for (size_t i = 0; i < st.size(); ++i) path[i].swap(dyn_pred_[i].c);
+    chay(st, false, path, &nhanh);
+    for (size_t i = 0; i < st.size(); ++i) dyn_pred_[i].c.swap(path[i]);
   }
+  const size_t n_chinh = st.size();
   for (const auto& b : nhanh) {
     DynPred p = dyn_pred_[b.src];
     p.c.resize(b.k0);                                   // c[0 .. k0-1]: chung voi nhanh chinh
     p.c.insert(p.c.end(), b.path.begin(), b.path.end());   // c[k0 .. n]: di thang
     dyn_pred_.push_back(p);
+  }
+  dyn_pred_n_ct_ = (int)dyn_pred_.size();   // [CD2 25/11 A] cac muc sau day la re tiep
+  /* [CD2 25/11] NHANH RE TIEP. Vat can dang re (toc do re uoc luong tu cac lan quan sat, xem dynObjCallback) thi
+     du doan thang lech dan (g5a3 h37: hop 4 re deu 72 do/s suot 1,2 s roi dung tru 15 bat ve phia UAV; du doan thang
+     chi thay luc t*-0,79 s, offline du doan re tiep thay tu t*-1,6 s). The gioi thu hai: MOI vat can xuat phat nhu
+     the gioi chinh, vat can dang re (|w| >= dyn_ct_wmin_) giu toc do re (tran dyn_unc_acc_ / toc do = gia toc ngang
+     toi da da gia dinh cho vung bat dinh), re toi da dyn_ct_turn_; cham cot / vat can khac / bien thi phan xa nhu
+     the gioi chinh roi di thang (w = 0). Vat can khong re di thang nhung van co the bi vat can dang re dung phai.
+     Muc nao lech duong chinh > 5 cm thi them vao dyn_pred_ (sau muc chinh va nhanh phu): moi noi dung lay min tren
+     tat ca muc nen ca duong thang lan duong re deu la vat can (re tiep sai khi vat can het re -> chi la nhanh THEM).
+     Gia dinh: vat can dang re thi re tiep voi toc do do (mo hinh CT trong bam muc tieu co dong); khop luat re deu
+     cua obj_generator (dyn_var_dir) - phai bao cao la gia dinh. */
+  if (mp_.dyn_ct_) {
+    std::vector<St> sc = st0;
+    int n_re = 0;
+    /* [CD2 25/11 A] Moi muc re tiep lam MOI phep truy van du doan cham them (A*, toi uu, kiem 20 Hz): g5 KUTNWBR 10-20/24
+       vat can dang re cung luc, phan lon o xa -> lap ke hoach > 0,25 s -> traj_server het quy dao cu -> lenh v = 0 -> nghieng
+       toi 68 do (27/33 dinh). dyn_ct_range_ > 0: chi vat can cach UAV (ngang) trong ban kinh do moi re tiep (7 m ~ 3 s x
+       (1,5 + 0,8) m/s: xa hon thi trong chan troi du doan khong toi duoc UAV); vat can khac di thang nhu the gioi chinh. */
+    for (auto& s : sc) {
+      const double sp = s.v.head<2>().norm();
+      double w = s.o->w;
+      if (mp_.dyn_ct_range_ > 0.0 && (s.c - md_.camera_pos_).head<2>().norm() > mp_.dyn_ct_range_) w = 0.0;
+      if (mp_.dyn_unc_acc_ > 0.0) {
+        const double wcap = mp_.dyn_unc_acc_ / std::max(sp, 0.1);
+        w = std::max(-wcap, std::min(wcap, w));
+      }
+      s.w = (sp > 0.1 && std::abs(w) >= mp_.dyn_ct_wmin_) ? w : 0.0;
+      if (s.w != 0.0) ++n_re;
+    }
+    if (n_re > 0) {
+      std::vector<std::vector<Eigen::Vector3d>> path(sc.size());
+      for (size_t i = 0; i < sc.size(); ++i) path[i].push_back(sc[i].c);
+      chay(sc, true, path, nullptr);
+      int n_them = 0;
+      for (size_t i = 0; i < n_chinh; ++i) {
+        const auto& cc = dyn_pred_[i].c;
+        double lech = 0.0;
+        for (size_t k = 0; k < cc.size() && k < path[i].size(); ++k) lech = std::max(lech, (cc[k] - path[i][k]).norm());
+        if (lech <= 0.05) continue;
+        DynPred p = dyn_pred_[i];
+        p.c.swap(path[i]);
+        dyn_pred_.push_back(p);
+        ++n_them;
+        ROS_INFO_THROTTLE(0.5, "[CD2 re tiep] vat can %d re %.0f do/s -> them nhanh re tiep (lech duong thang toi %.2f m); %d vat can dang re, %d nhanh",
+                          st0[i].id, st0[i].o->w * 180.0 / M_PI, lech, n_re, n_them);
+      }
+      ROS_INFO_THROTTLE(0.5, "[CD2 re tiep] chu ky: %d vat can dang re trong pham vi -> them %d muc; tong %d muc du doan (%d truoc re tiep)",
+                        n_re, n_them, (int)dyn_pred_.size(), dyn_pred_n_ct_);   // [CD2 25/11 A]
+    }
   }
 }
 
@@ -1132,9 +1265,10 @@ double SDFMap::rawObstacleDist(const Eigen::Vector3d& pos, double r_max) {   // 
   return std::sqrt(d2m);
 }
 
-double SDFMap::dynPredMinDist(const Eigen::Vector3d& p, double t_abs) const {
+double SDFMap::dynPredMinDist(const Eigen::Vector3d& p, double t_abs, bool cho_toan_cuc) const {
   double dmin = 1e9;
-  for (int i = 0; i < (int)dyn_pred_.size(); ++i) dmin = std::min(dmin, dynPredDist(i, p, t_abs));
+  const int n = (cho_toan_cuc && !mp_.dyn_ct_global_) ? std::min(dyn_pred_n_ct_, (int)dyn_pred_.size()) : (int)dyn_pred_.size();   // [CD2 25/11 A]
+  for (int i = 0; i < n; ++i) dmin = std::min(dmin, dynPredDist(i, p, t_abs));
   return dmin;
 }
 

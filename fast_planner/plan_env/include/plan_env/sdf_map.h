@@ -116,6 +116,13 @@ struct MappingParameters {
   double dyn_unc_max_;           // [CD2 13/11 huong 1] tran cua vung bat dinh moi phia (m)
   bool dyn_reflect_both_;        // [CD2 17/11 buoc 2] du doan phan xa thi GIU CA nhanh di thang (vat can dang re co the khong cham)
   bool dyn_unc_iso_;             // [CD2 17/11 buoc 2] true = vung bat dinh hinh TRON ban kinh e (moi huong nam ngang)
+  double dyn_bound_x_, dyn_bound_y_;   // [CD2 23/11] bien vung vat can cua obj_generator (nua be rong, m); <= 0 = du doan khong biet bien
+  bool dyn_ct_;                  // [CD2 25/11] them nhanh du doan RE TIEP: vat can dang re thi giu toc do re hien tai
+  double dyn_ct_wmin_;           // [CD2 25/11] toc do re toi thieu de tinh la dang re (rad/s)
+  double dyn_ct_turn_;           // [CD2 25/11] goc re toi da cua nhanh re tiep (rad)
+  double dyn_ct_wjump_;          // [CD2 25/11] huong doi nhanh hon muc nay (rad/s) = bat lai, khong phai re
+  double dyn_ct_range_;          // [CD2 25/11 A] chi vat can cach UAV (ngang) <= muc nay moi co nhanh re tiep (m); <= 0 = moi vat can
+  bool dyn_ct_global_;           // [CD2 25/11 A] false = A* duong toan cuc bo qua cac muc re tiep
   bool keep_memory_;             // [CD1] ban do co tri nho: khong xoa vat can tinh da thay
   bool show_esdf_time_, show_occ_time_;
 
@@ -211,7 +218,8 @@ public:
   int    dynPredNum() const { return (int)dyn_pred_.size(); }
   bool   dynPredAt(int i, double t_abs, Eigen::Vector3d& c, Eigen::Vector3d& half, int& type) const;
   double dynPredDist(int i, const Eigen::Vector3d& p, double t_abs, Eigen::Vector3d* grad = nullptr) const;
-  double dynPredMinDist(const Eigen::Vector3d& p, double t_abs) const;
+  /* [CD2 25/11 A] cho_toan_cuc = true: lop goi la A* duong toan cuc; neu dyn_ct_global_ = false thi bo cac muc re tiep */
+  double dynPredMinDist(const Eigen::Vector3d& p, double t_abs, bool cho_toan_cuc = false) const;
   bool   dynPredUnc(int i, double t_abs, Eigen::Vector3d& u, double& e) const;   // [CD2 13/11 huong 1]
   /* [CD2 13/11] so vat can dang du doan; ma + van toc (xy) ma ban du doan hien tai dung cho vat can thu i */
   bool dynPredVel(int i, int& id, Eigen::Vector3d& v) const {
@@ -328,6 +336,8 @@ private:
     int    type;      // 1 = CUBE, 3 = CYLINDER
     double t;
     bool   has_v;
+    double w;        // [CD2 25/11] toc do re uoc luong (rad/s, duong = nguoc chieu kim dong ho)
+    double t_jump;   // [CD2 25/11] luc huong doi dot ngot gan nhat (bat lai)
   };
   std::map<int, DynObjState> dyn_objs_;
   struct DynPred {   // [CD2 P3] quy dao du doan cua mot vat can, moi dt giay tu t0
@@ -339,7 +349,8 @@ private:
     Eigen::Vector3d v0 = Eigen::Vector3d::Zero();  // [CD2 13/11] van toc dung de du doan
   };
   std::vector<DynPred> dyn_pred_;
-  void updateDynPred();                                                 // [CD2 P3]
+  int dyn_pred_n_ct_ = 0;   // [CD2 25/11 A] so muc TRUOC cac muc re tiep (muc chinh + nhanh phu)
+  void updateDynPred();                                                // [CD2 P3]
   bool footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c);   // [CD2 25/10] than vat can cham vat can tinh
   ros::Publisher map_pub_, esdf_pub_, map_inf_pub_, update_range_pub_;
   ros::Publisher memory_pub_;   // [CD1] toan bo vat can tinh da nho (/sdf_map/memory)

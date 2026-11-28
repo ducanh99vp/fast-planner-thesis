@@ -61,6 +61,10 @@ vector<Eigen::Vector3d> traj_cmd_, traj_real_;
    (1) KHONG cat quy dao cu sau 10 ms ma giu no toi luc ban giao, (2) GIU quy dao moi cho toi
    moc thoi gian cua no roi moi chuyen sang. <= 0 = ban goc. */
 double replan_latency_ = -1.0;
+/* [CD2 26/11] Giu quy dao cu THEM hold_extra_ giay sau cua so (replan_latency_ + 0.05) truoc khi treo. Lap ke hoach khan
+   (A* qua han 80 ms x3 + A* noi bien) mat 0.29-0.36 s > 0.25 s -> lenh v = a = 0 giua chung roi nhay sang quy dao moi
+   (g5 OUT h32 KUTNWBRAX: nghieng 36.8 do); moi lan A* that bai thi cat roi noi lai cung quy dao. 0 = nhu cu. */
+double hold_extra_ = 0.0;
 bool pending_ = false;
 vector<NonUniformBspline> pending_traj_;
 ros::Time pending_start_;
@@ -195,7 +199,7 @@ void bsplineCallback(plan_manage::BsplineConstPtr msg) {
 void replanCallback(std_msgs::Empty msg) {
   /* reset duration */
   /* [CD2 Indoor] giu quy dao cu toi luc ban giao (+0.05 s du phong), khong cat sau 10 ms */
-  const double time_out = (replan_latency_ > 0.0) ? replan_latency_ + 0.05 : 0.01;
+  const double time_out = (replan_latency_ > 0.0) ? replan_latency_ + 0.05 + max(hold_extra_, 0.0) : 0.01;   // [CD2 26/11] + hold_extra_
   ros::Time time_now = ros::Time::now();
   double t_stop = (time_now - start_time_).toSec() + time_out;
   /* [CD2 16/10] Che do ban giao: cat theo lan lap lai MOI NHAT (tinh tu do dai day du), khong
@@ -343,6 +347,10 @@ int main(int argc, char** argv) {
 
   nh.param("traj_server/time_forward", time_forward_, -1.0);
   nh.param("traj_server/replan_latency", replan_latency_, -1.0);   // [CD2 Indoor]
+  nh.param("traj_server/hold_extra", hold_extra_, 0.0);            // [CD2 26/11]
+  if (hold_extra_ > 0.0 && replan_latency_ > 0.0)
+    ROS_WARN("[CD2 giu] giu quy dao cu %.2f s sau lenh lap lai (cu %.2f s) truoc khi treo", replan_latency_ + 0.05 + hold_extra_,
+             replan_latency_ + 0.05);
   last_yaw_ = 0.0;
 
   ros::Duration(1.0).sleep();

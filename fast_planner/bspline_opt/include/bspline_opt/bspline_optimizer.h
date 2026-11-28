@@ -58,6 +58,7 @@ public:
   void            setParam(ros::NodeHandle& nh);
   void            setDynStart(double t_abs) { dyn_start_t_ = t_abs; }   // [CD2 P3] thoi gian tuyet doi cua t = 0
   void            setDynScale(double s) { dyn_scale_ = s; }              // [CD2 P3] giam f_d khi pham khoang ho tinh
+  void            setDistScale(double s) { dist_scale_ = s; }            // [CD2 26/11] tang lambda2 khi sat tuong that
   double          lambdaDyn() const { return lambda9_; }
   Eigen::MatrixXd BsplineOptimizeTraj(const Eigen::MatrixXd& points, const double& ts,
                                       const int& cost_function, int max_num_id, int max_time_id);
@@ -136,6 +137,7 @@ private:
      d0(t) = dist_dyn0_ + dyn_margin_rate_ * t. Du doan lay tu SDFMap (van toc khong doi + phan xa). */
   double lambda9_ = 0.0, dist_dyn0_ = 0.5, dyn_margin_rate_ = 0.0, t_dyn_max_ = 1.5, dyn_sample_dt_ = 0.1;
   double dyn_start_t_ = 0.0, dyn_scale_ = 1.0;
+  double dist_scale_ = 1.0;   // [CD2 26/11] he so nhan lambda2 (khoang cach tinh)
   void calcDynCost(const vector<Eigen::Vector3d>& q, double& cost, vector<Eigen::Vector3d>& gradient);
 
   int                 variable_num_;   // optimization variables

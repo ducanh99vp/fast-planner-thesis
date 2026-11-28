@@ -26,6 +26,7 @@
 // #include <fstream>
 #include <plan_manage/planner_manager.h>
 #include <thread>
+#include <functional>   // [CD2 24/11]
 #include <std_msgs/Float64MultiArray.h>
 
 namespace fast_planner {
@@ -47,6 +48,11 @@ void FastPlannerManager::initPlanModules(ros::NodeHandle& nh) {
      (khong cham vat can that) thi KHONG bat lap lai ke hoach. < 0 = tat. */
   nh.param("manager/dyn_check_horizon", pp_.dyn_check_horizon_, -1.0);
   nh.param("manager/guide_ignore_dyn", guide_ignore_dyn_, false);   // [CD2 21/10]
+  nh.param("manager/guide_zclamp", guide_zclamp_, false);           // [CD2 25/11] false = nhu cu
+  nh.param("astar/z_min", guide_zmin_, -1e5);                       // [CD2 25/11] cung dai voi A* toan cuc
+  nh.param("astar/z_max", guide_zmax_, 1e5);
+  if (guide_zclamp_)
+    ROS_WARN("[CD2 25/11] duong toan cuc: diem xuat phat ngoai dai z [%.2f, %.2f] -> kep z vao dai", guide_zmin_, guide_zmax_);
   nh.param("manager/dyn_cost", pp_.dyn_cost_, false);                  // [CD2 P3]
   nh.param("manager/dyn_check_time", pp_.dyn_check_time_, false);      // [CD2 P3]
   nh.param("manager/dyn_check_margin", pp_.dyn_check_margin_, 0.2);
@@ -57,7 +63,25 @@ void FastPlannerManager::initPlanModules(ros::NodeHandle& nh) {
   nh.param("manager/dyn_post_static_min", pp_.dyn_post_static_min_, -1.0);   // [CD2 07/11]
   nh.param("manager/dyn_post_wall", pp_.dyn_post_wall_, -1.0);               // [CD2 09/11]
   nh.param("manager/dyn_post_tol", pp_.dyn_post_tol_, 0.0);                  // [CD2 09/11]
+  nh.param("manager/dyn_post_rescue", pp_.dyn_post_rescue_, false);          // [CD2 19/11]
+  nh.param("manager/dyn_post_wall_all", pp_.dyn_post_wall_all_, false);      // [CD2 26/11]
+  if (pp_.dyn_post_wall_all_ && pp_.dyn_post_wall_ > 0.0)
+    ROS_WARN("[CD2 tuong] kiem tuong that >= %.3f m cho MOI ke hoach (sat thi giai lai lambda2 x2/x4/x8)", pp_.dyn_post_wall_);
   nh.param("manager/dyn_margin_em", pp_.dyn_margin_em_, -1.0);               // [CD2 10/11]
+  nh.param("manager/dyn_em_lib", pp_.dyn_em_lib_, false);                    // [CD2 24/11]
+  nh.param("manager/dyn_em_T", pp_.dyn_em_T_, 1.5);                          // [CD2 24/11]
+  nh.param("search/z_min", pp_.em_zmin_, -1e5);                              // [CD2 24/11] cung gioi han voi A*
+  nh.param("search/z_max", pp_.em_zmax_, 1e5);
+  if (pp_.dyn_em_lib_) ROS_WARN("[CD2 thao tac] thu vien thao tac khan cap BAT: chan troi %.2f s", pp_.dyn_em_T_);
+  nh.param("manager/dyn_em_plan", pp_.dyn_em_plan_, -1.0);                   // [CD2 24/11]
+  if (pp_.dyn_em_lib_ && pp_.dyn_em_plan_ > 0.0)
+    ROS_WARN("[CD2 thao tac] goi thu vien ca khi ke hoach cuoi du doan < %.3f m", pp_.dyn_em_plan_);
+  nh.param("manager/dyn_em_v2", pp_.dyn_em_v2_, false);                     // [CD2 24/11]
+  if (pp_.dyn_em_lib_ && pp_.dyn_em_v2_)
+    ROS_WARN("[CD2 thao tac] thu vien v2: uu tien tien ve dich, giu quy dao cu dat nguong, chan gia toc B-spline");
+  nh.param("manager/dyn_em_keep0", pp_.dyn_em_keep0_, false);               // [CD2 25/11]
+  if (pp_.dyn_em_lib_ && pp_.dyn_em_v2_ && pp_.dyn_em_keep0_)
+    ROS_WARN("[CD2 thao tac] goi vi ke hoach du doan cham + 0 thao tac dat -> giu ke hoach A* (khong du phong max-min)");
   nh.param("manager/dyn_dv_thresh", pp_.dyn_dv_thresh_, -1.0);               // [CD2 13/11] huong 4
   nh.param("manager/dyn_dv_range", pp_.dyn_dv_range_, 0.5);
   nh.param("manager/dyn_dv_T", pp_.dyn_dv_T_, 3.0);
@@ -127,7 +151,12 @@ bool FastPlannerManager::planGlobalPath(const Eigen::Vector3d& start, const Eige
   ros::Time t1 = ros::Time::now();
   geo_path_finder_->reset();
   geo_path_finder_->setTimeBase(ros::Time::now().toSec());   // [CD2 P3L]
-  int status   = geo_path_finder_->search(start, end, false, -1.0);
+  Eigen::Vector3d s0 = start;   // [CD2 25/11]
+  if (guide_zclamp_ && (s0(2) < guide_zmin_ || s0(2) > guide_zmax_)) {
+    s0(2) = std::min(std::max(s0(2), guide_zmin_), guide_zmax_);
+    cout << "[CD2 25/11] duong toan cuc: diem xuat phat z " << start(2) << " ngoai dai -> tim tu z " << s0(2) << endl;
+  }
+  int status   = geo_path_finder_->search(s0, end, false, -1.0);
   t_global_ms_ = (ros::Time::now() - t1).toSec() * 1000.0;
   if (status != Astar::REACH_END) return false;
   path = geo_path_finder_->getPath();
@@ -330,9 +359,13 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
            << edt_environment_->sdf_map_->getInflateOccupancy(start_pt)
            << ", khoang cach toi vat can gan nhat = "
            << edt_environment_->sdf_map_->getDistance(start_pt) << " m" << endl;
+      /* [CD2 24/11] Khan cap ma A* het duong o moi bien: thay vi bay tiep quy dao cu (k10 OUT h33 KUTNWB: 10 lan that
+         bai trong 0,6 s cuoi, 0,219 m), chon mot thao tac trong thu vien. Van bao that bai cho publishTiming
+         (N_fail giu nghia "lap ke hoach that bai") nhung tra true de FSM phat quy dao thao tac. */
+      const bool em = khan_cap_ && pp_.dyn_em_lib_ && emergencyManeuver(start_pt, start_vel, start_acc, new_start_time, end_pt);
       publishTiming((ros::Time::now() - t1).toSec() * 1000.0 + t_global_ms_, 0.0, false);   // [CD1] + A* toan cuc
       t_global_ms_ = 0.0;
-      return false;
+      return em;
     } else {
       cout << "[kino replan]: retry search success." << endl;
     }
@@ -384,12 +417,14 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
     }
     return true;
   };
+  double sc_chon = 1.0;   // [CD2 26/11] he so f_d cua ke hoach dang chon (cho kiem tuong moi ke hoach)
   if (pp_.dyn_cost_) {
     for (double sc : { 0.5, 0.25, 0.0 }) {
       if (staticOk(ctrl_pts)) break;
       cout << "[CD2 P3] f_d day quy dao vao vat can tinh -> giai lai voi f_d x" << sc << endl;
       bspline_optimizers_[0]->setDynScale(sc);
       ctrl_pts = bspline_optimizers_[0]->BsplineOptimizeTraj(ctrl_init, ts, cost_function, 1, 1);
+      sc_chon  = sc;
     }
     bspline_optimizers_[0]->setDynScale(1.0);
   }
@@ -426,17 +461,18 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
      khoang ho theo du doan trong dyn_post_tmax_ giay dau < dyn_post_margin_ thi giai lai tu nghiem A* voi
      f_d x2, x4, x8 (bo ung vien pham khoang ho tinh). Khong ung vien nao dat thi giu ung vien xa vat can
      nhat: van khong te hon ke hoach ban dau. */
+  double d_ke_hoach = 1e9;   // [CD2 24/11] khoang ho du doan cua ke hoach cuoi (cho dyn_em_plan_)
+  auto   dynClear   = [&](NonUniformBspline& b) {   // [CD2 26/11] dua ra ngoai de kiem tuong moi ke hoach dung chung
+    const double T = std::min(b.getTimeSum(), pp_.dyn_post_tmax_);
+    double       d = 1e9;
+    for (double t = 0.0; t <= T; t += 0.02) {
+      Eigen::Vector3d p = b.evaluateDeBoorT(t);
+      d = std::min(d, edt_environment_->sdf_map_->dynPredMinDist(p, new_start_time.toSec() + t));
+    }
+    return d;
+  };
   if (pp_.dyn_cost_ && pp_.dyn_post_margin_ > 0.0) {
     t1            = ros::Time::now();
-    auto dynClear = [&](NonUniformBspline& b) {
-      const double T = std::min(b.getTimeSum(), pp_.dyn_post_tmax_);
-      double       d = 1e9;
-      for (double t = 0.0; t <= T; t += 0.02) {
-        Eigen::Vector3d p = b.evaluateDeBoorT(t);
-        d = std::min(d, edt_environment_->sdf_map_->dynPredMinDist(p, new_start_time.toSec() + t));
-      }
-      return d;
-    };
     /* [CD2 07/11, sua 09/11] Nguong toi thieu toi TUONG cho ung vien giai lai. I3 hat 9 (f5): f_d x8 day ke
        hoach 0.5 m ve phia tuong, chinh ke hoach cach tuong that 0.263 m (< 0.267) ma van qua staticOk.
        ESDF luong tu theo o 0.1 m (= 0.1*sqrt(n)): 0.1 = o ngay sat vung phinh = tuong that 0.2-0.4 m;
@@ -498,13 +534,118 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
         if (d > d_best) d_best = d, pos = b, ratio = r, sc_best = sc, s_best = minOf(s1);
         if (d_best >= pp_.dyn_post_margin_) break;
       }
+      /* [CD2 19/11] Kiem tuong cho CHINH ke hoach duoc chon. Luat tuong o tren chi kiem ung vien x2/x4/x8 SO VOI
+         x1; x1 (ke hoach goc, giu lai khi moi ung vien bi bo) khong bi kiem. k7 I3 hat 8: UAV bi kep giua hai dia
+         bat dinh va tuong, x1 cach tuong that 0.248-0.258 m van duoc giu -> UAV cach tuong 0.264 m (< 0.267).
+         Neu ke hoach duoc chon cach tuong that < nguong: giai lai voi f_d NHO hon (x0.5, x0.25), lay ung vien dau
+         tien giu duoc nguong o moi diem, mien la khoang ho du doan mat khong qua 0.1 m va tam UAV khong vao vung
+         du doan. Ly do: tuong biet chac, con vung bat dinh chi la bien du phong. Khong ung vien nao dat (vd qua
+         cua hep, x1 sat tuong vi khong con cho) thi giu nhu cu. */
+      if (pp_.dyn_post_rescue_ && do_that && co_nguong && s_best < nguong - 1e-9) {
+        const double s_truoc = s_best, d_truoc = d_best, d_it_nhat = std::max(d_best - 0.1, 0.0);
+        bool         cuu     = false;
+        for (double sc : { 0.5, 0.25 }) {
+          bspline_optimizers_[0]->setDynScale(sc);
+          Eigen::MatrixXd cp = bspline_optimizers_[0]->BsplineOptimizeTraj(ctrl_init, ts, cost_function, 1, 1);
+          if (!staticOk(cp)) {
+            cout << "[CD2 cuu tuong] f_d x" << sc << " pham khoang ho tinh, bo" << endl;
+            continue;
+          }
+          const double s1 = minOf(staticProfile(cp));
+          if (s1 < nguong - 1e-9) {
+            cout << "[CD2 cuu tuong] f_d x" << sc << " tuong that " << s1 << " < " << nguong << ", bo" << endl;
+            continue;
+          }
+          double            r;
+          NonUniformBspline b = adjustTime(cp, r);
+          const double      d = dynClear(b);
+          if (d < d_it_nhat) {
+            cout << "[CD2 cuu tuong] f_d x" << sc << " khoang ho du doan " << d << " < " << d_it_nhat << ", bo" << endl;
+            continue;
+          }
+          pos = b, ratio = r, d_best = d, sc_best = sc, s_best = s1, cuu = true;
+          break;
+        }
+        cout << "[CD2 cuu tuong] ke hoach chon cach tuong that " << s_truoc << " < " << nguong
+             << (cuu ? " -> doi sang f_d x" : " -> khong ung vien nao dat, giu f_d x") << sc_best << " | tuong "
+             << s_truoc << " -> " << s_best << ", du doan " << d_truoc << " -> " << d_best << endl;
+      }
       bspline_optimizers_[0]->setDynScale(1.0);
+      if (sc_best != 1.0) sc_chon = sc_best;   // [CD2 26/11] P3H / cuu tuong da doi ke hoach
       cout << "[CD2 P3H] ke hoach cach vat can dong " << d_dau << " m < " << pp_.dyn_post_margin_
            << " -> giai lai, chon f_d x" << sc_best << ": " << d_best << " m";
       if (co_nguong) cout << " | " << (do_that ? "tuong that" : "ESDF tuong") << " nho nhat " << minOf(s0) << " -> " << s_best;
       cout << endl;
     }
+    d_ke_hoach = d_best;
     t_opt += (ros::Time::now() - t1).toSec();   // giai lai tinh vao thoi gian toi uu (t_be)
+  }
+
+  /* [CD2 26/11] Kiem tuong that cho MOI ke hoach (dyn_post_wall_all_). Truoc day kiem tuong that (P3H / cuu tuong)
+     chi chay khi ke hoach bi giai lai vi vat can dong (khoang ho du doan < dyn_post_margin_). Con lai tuong chi co:
+     phinh 0.2 + kiem FSM ESDF < 0.1 (cho o tu do dau tien sat vung phinh = tuong that ~0.2-0.3 m) va dist0 0.4 la chi
+     phi MEM dat len diem kiem soat (duong cong cat goc sat hon diem kiem soat). k9 I5D hat 8 (KUTNWBRA): vong dau tuong
+     mong, 3 diem kiem soat ESDF 0.15-0.25 < dist0, duong cong cach tuong that 0.252 m, vat can dong 0.92 m -> khong
+     lop nao kiem -> UAV 0.257 m (< 0.267).
+     Ke hoach dang chon cach tuong that < dyn_post_wall_ (o bat ky diem nao tren duong cong): giai lai tu nghiem A* voi
+     trong so khoang cach lambda2 x2, x4, x8 (giu he so f_d cua ke hoach dang chon). Ung vien phai qua staticOk va co
+     khoang ho du doan >= min(cua ke hoach dang chon, dyn_post_margin_) - tuc khong doi tuong lay vat can dong. Lay
+     ung vien dau tien dat nguong; khong ung vien nao dat (vd xuat phat da sat tuong) thi lay ung vien xa tuong nhat
+     neu xa hon >= 1 cm, khong thi giu nhu cu. */
+  if (pp_.dyn_post_wall_all_ && pp_.dyn_post_wall_ > 0.0) {
+    t1             = ros::Time::now();
+    const double W = pp_.dyn_post_wall_;
+    auto wallMin   = [&](NonUniformBspline& b) {
+      const double T = b.getTimeSum();
+      double       s = 1e9;
+      for (double t = 0.0; t <= T; t += 0.02)
+        s = std::min(s, edt_environment_->sdf_map_->rawObstacleDist(b.evaluateDeBoorT(t), W + 0.1));
+      return s;
+    };
+    const double s_chon = wallMin(pos);
+    if (s_chon < W - 1e-9) {
+      const bool   co_dong = pp_.dyn_cost_;
+      const double d_chon  = co_dong ? dynClear(pos) : 1e9;
+      const double d_can   = (co_dong && pp_.dyn_post_margin_ > 0.0) ? std::min(d_chon, pp_.dyn_post_margin_) : d_chon;
+      double             s_tot = s_chon, d_tot = d_chon, r_tot = ratio, k_tot = 1.0;
+      NonUniformBspline  b_tot = pos;
+      bool               dat   = false;
+      if (co_dong) bspline_optimizers_[0]->setDynScale(sc_chon);
+      for (double k : { 2.0, 4.0, 8.0 }) {
+        bspline_optimizers_[0]->setDistScale(k);
+        Eigen::MatrixXd cp = bspline_optimizers_[0]->BsplineOptimizeTraj(ctrl_init, ts, cost_function, 1, 1);
+        if (!staticOk(cp)) {
+          cout << "[CD2 tuong] lambda2 x" << k << " pham khoang ho tinh, bo" << endl;
+          continue;
+        }
+        double            r;
+        NonUniformBspline b = adjustTime(cp, r);
+        const double      s = wallMin(b);
+        const double      d = co_dong ? dynClear(b) : 1e9;
+        if (d < d_can - 1e-9) {
+          cout << "[CD2 tuong] lambda2 x" << k << " tuong " << s << " nhung khoang ho du doan " << d << " < " << d_can
+               << ", bo" << endl;
+          continue;
+        }
+        if (s > s_tot + 1e-9) s_tot = s, d_tot = d, r_tot = r, k_tot = k, b_tot = b;
+        if (s >= W - 1e-9) {
+          dat = true;
+          break;
+        }
+      }
+      bspline_optimizers_[0]->setDistScale(1.0);
+      bspline_optimizers_[0]->setDynScale(1.0);
+      const bool doi = dat || s_tot >= s_chon + 0.01;
+      if (doi) {
+        pos = b_tot, ratio = r_tot;
+        if (d_ke_hoach < 1e8) d_ke_hoach = d_tot;
+      }
+      cout << "[CD2 tuong] ke hoach cach tuong that " << s_chon << " < " << W
+           << (dat ? " -> dat voi lambda2 x" : (doi ? " -> khong dat, lay xa nhat lambda2 x" : " -> khong ung vien nao tot hon, giu x"))
+           << (doi ? k_tot : 1.0) << " | tuong " << s_chon << " -> " << (doi ? s_tot : s_chon) << ", du doan " << d_chon
+           << " -> " << (doi ? d_tot : d_chon) << endl;
+    }
+    t_opt += (ros::Time::now() - t1).toSec();
   }
 
   cout << "[kino replan]: Reallocate ratio: " << ratio << endl;
@@ -536,6 +677,15 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
   t_global_ms_ = 0.0;
 
   updateTrajInfo();
+
+  /* [CD2 24/11] Khan cap ma ke hoach cuoi van du doan cham (< dyn_em_plan_): thu thu vien. Ke hoach moi vua dat vao
+     local_data_ (start_time_ = new_start_time) nen emergencyManeuver so thao tac voi CHINH ke hoach nay tu dau; chi
+     thay khi thao tac tot hon. Lan lap ke hoach nay van tinh la thanh cong (publishTiming o tren). */
+  if (khan_cap_ && pp_.dyn_em_lib_ && pp_.dyn_em_plan_ > 0.0 && d_ke_hoach < pp_.dyn_em_plan_) {
+    cout << "[CD2 thao tac] ke hoach cuoi du doan " << d_ke_hoach << " < " << pp_.dyn_em_plan_ << " -> thu thu vien"
+         << endl;
+    emergencyManeuver(start_pt, start_vel, start_acc, new_start_time, end_pt, "ke hoach du doan cham");
+  }
 
   return true;
 }
@@ -1011,6 +1161,218 @@ void FastPlannerManager::calcNextYaw(const double& last_yaw, double& yaw) {
   } else if (diff < -M_PI) {
     yaw = last_yaw + diff + 2 * M_PI;
   }
+}
+
+/* [CD2 24/11] THU VIEN THAO TAC KHAN CAP (pp_.dyn_em_lib_). Kiem offline 24/11 tren k10 OUT h33 KUTNWB
+   (thao_tac_offline.py): o moi moc t*-1,33 .. t*-0,3 s deu con 6-17/51 thao tac an toan that, va thao tac chon theo du
+   doan + luat tuong cung an toan ca 5 moc (tre 0,05 va 0,10 s); phanh thang chi cuu duoc o moc som nhat - thao tac dung
+   la LAO TOI qua khe truoc khi hop khep lai. A* chi nhan duong cach vung du doan >= bien (dat / khong dat) nen bao het
+   duong; o day cham LIEN TUC (max-min) nen luon chon duoc mot thao tac "do te nhat".
+   Ung vien: gia toc dich do lon max_acc theo 16 huong ngang x goc nang {-35, 0, +35} do, len thang, xuong thang, va
+   phanh thang (-max_acc nguoc huong van toc toi khi dung). Gia toc chuyen tuyen tinh tu a0 sang gia toc dich trong
+   0,1 s; toc do kep max_vel. Cham trong dyn_em_T_ giay (buoc 0,02 s): khoang ho du doan dynPredMinDist (vung bat dinh,
+   hai nhanh, bien vung - dung cai planner thay), cach o chiem THAT rawObstacleDist (tran 0,4 m, buoc 0,04 s), do cao
+   trong [search/z_min, z_max] noi theo diem xuat phat nhu A*. Thu tu: muc 2 = dat do cao va tuong >= W (dyn_post_wall_)
+   -> lon nhat khoang ho du doan; muc 1 = dat do cao -> min(du doan, tuong); muc 0 = con lai. Sau chan troi them doan
+   phanh deu toi dung (quy dao khong ket thuc o toc do cao). Chi dung khi B-spline cua thao tac TOT HON quy dao cu
+   (cham cung cach, tu t0); khong thi giu hanh vi cu (FSM bay tiep quy dao cu). */
+bool FastPlannerManager::emergencyManeuver(const Eigen::Vector3d& p0, const Eigen::Vector3d& v0, const Eigen::Vector3d& a0,
+                                           const ros::Time& t0, const Eigen::Vector3d& goal, const char* ly_do) {
+  /* [CD2 24/11] v2 (pp_.dyn_em_v2_), sau dot KUTNWBEP: 27/33 lan CHON lech huong ve dich > 90 do (max-min khoang ho
+     khong co thanh phan tien ve dich), 7/33 lan thay ke hoach cu da dat nguong tren chan troi nay, g5 h33 doi 12 lan
+     trong 1,2 s vi loi 0,01-0,02 m, k10 h29 B-spline gia toc 6,56 m/s2 (nghieng 40,5 do; UAV 1,73 m/s > max_vel bi kep
+     van toc dot ngot o buoc dau mo phong). Sua:
+       (a) trong cac thao tac DAT (muc 2 va du doan >= NG) chon thao tac TIEN VE DICH nhieu nhat (diem dung sau doan
+           phanh gan dich hon); khong thao tac nao dat thi chon max-min nhu cu;
+       (b) quy dao cu DAT tren chan troi nay thi giu; khong thi thao tac phai DAT, hoac hon it nhat LOI (cung muc);
+       (c) kep van toc o max(max_vel, |v0|) thay vi max_vel; bo thao tac co gia toc B-spline > 1,5 max_acc
+           (thu ung vien ke tiep theo thu tu, toi da 12). */
+  const ros::Time tb  = ros::Time::now();
+  auto            map = edt_environment_->sdf_map_;
+  const double    T = pp_.dyn_em_T_, dt = 0.02, W = pp_.dyn_post_wall_ > 0.0 ? pp_.dyn_post_wall_ : 0.28;
+  const double    amax = pp_.max_acc_, vmax = pp_.max_vel_, ta = t0.toSec();
+  const double    zlo = std::min(pp_.em_zmin_, p0(2) - 0.05), zhi = std::max(pp_.em_zmax_, p0(2) + 0.05);
+  const int       n = int(std::round(T / dt));
+  if (amax <= 0.0 || vmax <= 0.0 || n < 1) return false;
+  const bool   v2   = pp_.dyn_em_v2_;
+  const double NG   = pp_.dyn_em_plan_ > 0.0 ? pp_.dyn_em_plan_ : 0.267;   // nguong "dat" cua khoang ho du doan
+  const double vlim = v2 ? std::max(vmax, v0.norm()) : vmax;              // (c)
+  const double alim = 1.5 * amax;                                          // (c)
+  const double LOI  = 0.02;                                                // (b)
+  struct Diem {
+    double dyn = 1e9, wall = 1e9, Wn = 0.28;   // Wn = nguong tuong (struct cuc bo khong dung duoc bien W)
+    bool   z_ok = true;
+    int    muc() const { return z_ok ? (wall >= Wn ? 2 : 1) : 0; }
+    double val() const { return muc() == 2 ? dyn : std::min(dyn, wall); }
+    bool   hon(const Diem& o) const { return muc() != o.muc() ? muc() > o.muc() : val() > o.val() + 1e-9; }
+    bool   dat(double ng) const { return muc() == 2 && dyn >= ng; }
+  };
+  auto cham = [&](const std::function<Eigen::Vector3d(double)>& pos) {
+    Diem d;
+    d.Wn = W;
+    for (int k = 0; k <= n; ++k) {
+      const Eigen::Vector3d p = pos(k * dt);
+      d.dyn = std::min(d.dyn, map->dynPredMinDist(p, ta + k * dt));
+      if (k % 2 == 0) d.wall = std::min(d.wall, map->rawObstacleDist(p, 0.4));
+      if (p(2) < zlo || p(2) > zhi) d.z_ok = false;
+    }
+    return d;
+  };
+  // mo phong mot ung vien: vi tri moi dt trong [0, T]
+  auto mo_phong = [&](const Eigen::Vector3d& a_dich, bool phanh, std::vector<Eigen::Vector3d>& P, Eigen::Vector3d& v_cuoi) {
+    Eigen::Vector3d p = p0, v = v0;
+    P.clear();
+    for (int k = 0; k <= n; ++k) {
+      P.push_back(p);
+      Eigen::Vector3d a = a_dich;
+      if (phanh) {
+        const double s = v.norm();
+        a = s > 0.05 ? Eigen::Vector3d(-amax * v / s) : Eigen::Vector3d(-v / dt);
+      }
+      const double r = std::min(k * dt / 0.1, 1.0);
+      a = (1.0 - r) * a0 + r * a;
+      v += a * dt;
+      if (v.norm() > vlim) v *= vlim / v.norm();
+      p += v * dt;
+    }
+    v_cuoi = v;
+  };
+  // them doan phanh deu toi dung sau chan troi (quy dao khong ket thuc o toc do cao)
+  auto them_phanh = [&](const std::vector<Eigen::Vector3d>& P, const Eigen::Vector3d& vc) {
+    std::vector<Eigen::Vector3d> path = P;
+    Eigen::Vector3d              p = P.back(), v = vc;
+    while (v.norm() > 1e-3) {
+      const double          s = v.norm(), dv = std::min(s, amax * dt);
+      const Eigen::Vector3d vn = v * (s - dv) / s;
+      p += 0.5 * (v + vn) * dt;
+      v = vn;
+      path.push_back(p);
+    }
+    return path;
+  };
+  // lay mau 0.1 s -> B-spline, kem gia toc max cua B-spline
+  const double tsb = 0.1;
+  auto lam_bspline = [&](const std::vector<Eigen::Vector3d>& path, std::vector<Eigen::Vector3d>& pts, double& amx) {
+    const int m = int(std::round(tsb / dt));
+    pts.clear();
+    for (size_t k = 0; k < path.size(); k += m) pts.push_back(path[k]);
+    pts.push_back(path.back());
+    pts.push_back(path.back());
+    std::vector<Eigen::Vector3d> der = { v0, Eigen::Vector3d::Zero(), a0, Eigen::Vector3d::Zero() };
+    Eigen::MatrixXd              cp;
+    NonUniformBspline::parameterizeToBspline(tsb, pts, der, cp);
+    NonUniformBspline b(cp, 3, tsb);
+    NonUniformBspline acc = b.getDerivative().getDerivative();
+    amx = 0.0;
+    for (double t = 0.0; t <= acc.getTimeSum(); t += 0.02) amx = std::max(amx, acc.evaluateDeBoorT(t).norm());
+    return b;
+  };
+
+  // quy dao cu tu t0
+  const bool   co_cu = local_data_.traj_id_ > 0;
+  const double t_cu = (t0 - local_data_.start_time_).toSec(), dur = local_data_.duration_;
+  const Diem   dc   = co_cu ? cham([&](double t) {
+                         return local_data_.position_traj_.evaluateDeBoorT(std::max(0.0, std::min(t_cu + t, dur)));
+                       })
+                            : Diem();
+  if (v2 && co_cu && dc.dat(NG)) {   // (b)
+    cout << "[CD2 thao tac] khan cap + " << ly_do << " -> GIU QUY DAO CU (dat tren " << T << " s: du doan " << dc.dyn
+         << ", tuong " << dc.wall << ")" << endl;
+    return false;
+  }
+
+  struct UngVien { std::string ten; Eigen::Vector3d a; bool phanh; };
+  std::vector<UngVien> uv;
+  for (int k = 0; k < 16; ++k)
+    for (double ph : { -35.0, 0.0, 35.0 }) {
+      const double th = k * 22.5 * M_PI / 180.0, f = ph * M_PI / 180.0;
+      uv.push_back({ "ngang " + std::to_string(int(k * 22.5)) + " do, nang " + std::to_string(int(ph)),
+                     amax * Eigen::Vector3d(cos(f) * cos(th), cos(f) * sin(th), sin(f)), false });
+    }
+  uv.push_back({ "len thang", Eigen::Vector3d(0, 0, amax), false });
+  uv.push_back({ "xuong thang", Eigen::Vector3d(0, 0, -amax), false });
+  uv.push_back({ "phanh thang", Eigen::Vector3d::Zero(), true });
+
+  const int                                 N = int(uv.size());
+  std::vector<Diem>                         D(N);
+  std::vector<std::vector<Eigen::Vector3d>> duong(N);
+  std::vector<double>                       tien(N);
+  int                                       so_dat = 0;
+  for (int i = 0; i < N; ++i) {
+    std::vector<Eigen::Vector3d> P;
+    Eigen::Vector3d              vc;
+    mo_phong(uv[i].a, uv[i].phanh, P, vc);
+    D[i]     = cham([&](double t) { return P[std::min(int(std::round(t / dt)), n)]; });
+    duong[i] = them_phanh(P, vc);
+    tien[i]  = (p0 - goal).norm() - (duong[i].back() - goal).norm();   // (a) tien ve dich (diem dung)
+    so_dat += D[i].dat(NG);
+  }
+  /* [CD2 25/11] (d) Goi vi ke hoach cuoi du doan cham ma KHONG thao tac nao dat: giu ke hoach A* vua lap (nhu KUTNWB),
+     khong du phong max-min. k9 I3T5 h8: du phong chon lien tuc 'ngang 180 do' = chay CUNG chieu hai vat can doc hanh
+     lang -> bi don ~15 m, het gio (KUTNWB cung luc tre chi lui 4-5 m roi qua). A* het duong (khong con ke hoach nao
+     khac) thi van du phong nhu cu. */
+  if (v2 && pp_.dyn_em_keep0_ && so_dat == 0 && std::string(ly_do) == "ke hoach du doan cham") {
+    cout << "[CD2 thao tac] khan cap + " << ly_do << " -> GIU KE HOACH A* (dat 0/" << N << ", khong du phong)" << endl;
+    return false;
+  }
+  // thu tu xet: v2 + co thao tac dat -> cac thao tac dat theo tien ve dich, roi con lai theo max-min; khong thi max-min
+  std::vector<int> ord(N);
+  for (int i = 0; i < N; ++i) ord[i] = i;
+  auto hon_mm = [&](int a, int b) { return D[a].muc() != D[b].muc() ? D[a].muc() > D[b].muc() : D[a].val() > D[b].val(); };
+  if (v2 && so_dat > 0)
+    std::stable_sort(ord.begin(), ord.end(), [&](int a, int b) {
+      const bool da = D[a].dat(NG), db = D[b].dat(NG);
+      if (da != db) return da;
+      return da ? tien[a] > tien[b] : hon_mm(a, b);
+    });
+  else
+    std::stable_sort(ord.begin(), ord.end(), hon_mm);
+
+  int                          ib = -1, bo_gia_toc = 0;
+  Diem                         df;
+  double                       amx = 0.0;
+  std::vector<Eigen::Vector3d> pts;
+  NonUniformBspline            b;
+  for (int r = 0; r < N && r < (v2 ? 12 : 1); ++r) {
+    const int                    i = ord[r];
+    std::vector<Eigen::Vector3d> pi;
+    double                       ai;
+    NonUniformBspline            bi = lam_bspline(duong[i], pi, ai);
+    const double                 Ti = bi.getTimeSum();
+    const Diem                   di = cham([&](double t) { return bi.evaluateDeBoorT(std::min(t, Ti)); });
+    if (v2 && ai > alim) {   // (c)
+      ++bo_gia_toc;
+      continue;
+    }
+    if (v2 && D[i].dat(NG) && !di.dat(NG)) continue;   // B-spline lech ra ngoai nguong -> ung vien ke tiep
+    ib = i, df = di, amx = ai, pts = pi, b = bi;
+    break;
+  }
+  const double ms = (ros::Time::now() - tb).toSec() * 1000.0;
+  if (ib < 0) {
+    cout << "[CD2 thao tac] khan cap + " << ly_do << " -> GIU QUY DAO CU, khong thao tac nao qua kiem B-spline (bo gia toc "
+         << bo_gia_toc << ") | quy dao cu: du doan " << dc.dyn << ", tuong " << dc.wall << " | " << ms << " ms" << endl;
+    return false;
+  }
+  bool dung;
+  if (!co_cu)
+    dung = true;
+  else if (!v2)
+    dung = df.hon(dc);
+  else   // (b)
+    dung = df.dat(NG) || df.muc() > dc.muc() || (df.muc() == dc.muc() && df.val() >= dc.val() + LOI);
+  cout << "[CD2 thao tac] khan cap + " << ly_do << " -> " << (dung ? "CHON " : "GIU QUY DAO CU, bo ") << uv[ib].ten
+       << " | du doan " << D[ib].dyn << ", tuong " << D[ib].wall << " (B-spline " << df.dyn << ", " << df.wall
+       << ", gia toc max " << amx << ") | quy dao cu: du doan " << dc.dyn << ", tuong " << dc.wall
+       << (dc.z_ok ? "" : ", ra ngoai do cao");
+  if (v2) cout << " | dat " << so_dat << "/" << N << ", tien " << tien[ib] << " m, bo gia toc " << bo_gia_toc;
+  cout << " | " << ms << " ms" << endl;
+  if (!dung) return false;
+  local_data_.start_time_    = t0;
+  local_data_.position_traj_ = b;
+  plan_data_.kino_path_      = pts;
+  updateTrajInfo();
+  return true;
 }
 
 }  // namespace fast_planner

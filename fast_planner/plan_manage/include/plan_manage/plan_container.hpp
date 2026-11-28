@@ -219,9 +219,31 @@ struct PlanParameters {
   /* [CD2 09/11] dung sai khi so voi ke hoach ban dau: ung vien bi bo khi < min(ban dau - tol, nguong).
      T3HC bo ung vien vi kem ban dau 0.00004 m o dau quy dao (hai quy dao gan trung nhau). */
   double dyn_post_tol_ = 0.0;
+  /* [CD2 19/11] true = kiem tuong ca ke hoach DUOC CHON cua P3H (ke ca x1); sat tuong that < dyn_post_wall_ thi
+     giai lai voi f_d x0.5, x0.25 (xem planner_manager.cpp). Chi co tac dung khi dyn_post_wall_ > 0. */
+  bool dyn_post_rescue_ = false;
+  /* [CD2 26/11] true = kiem tuong that (>= dyn_post_wall_) cho MOI ke hoach, ke ca khi khong co vat can dong gan
+     (truoc day chi khi P3H giai lai); sat thi giai lai voi lambda2 x2, x4, x8. Chi co tac dung khi dyn_post_wall_ > 0. */
+  bool dyn_post_wall_all_ = false;
   /* [CD2 10/11] Khan cap (khan_cap_ cua planner): A* that bai voi bien search/dyn_margin thi thu lai voi bien
      giam tung 0.1 m toi dyn_margin_em_ (vd 0.3 -> 0.2 -> 0.1). < 0 = tat (bao that bai nhu cu). */
   double dyn_margin_em_ = -1.0;
+  /* [CD2 24/11] Thu vien thao tac khan cap: khan cap + A* that bai o moi bien thi thu ~50 thao tac gia toc khong doi
+     (16 huong ngang x 3 goc nang + len + xuong + phanh) trong dyn_em_T_ giay, chon theo max-min khoang ho du doan
+     (cach tuong that >= dyn_post_wall_ truoc); tot hon quy dao cu moi bay. Xem planner_manager.cpp. */
+  bool   dyn_em_lib_ = false;
+  double dyn_em_T_   = 1.5;
+  /* [CD2 24/11] > 0: goi thu vien CA KHI A* co duong nhung ke hoach cuoi (sau P3H / cuu tuong) du doan cach vat can
+     dong < dyn_em_plan_ (khan cap). g5 OUT h23 KUTNWBE: t*-1,1..-1,0 planner nhan ke hoach du doan 0,033 / -0,29 m,
+     thu vien chi chay tu t*-0,98 khi A* het duong = qua muon (offline: tu t*-0,9 khong con thao tac an toan). <= 0 = tat. */
+  double dyn_em_plan_ = -1.0;
+  /* [CD2 24/11] Thu vien v2: (a) trong thao tac dat nguong chon tien ve dich nhieu nhat, (b) giu quy dao cu neu no dat
+     tren chan troi thu vien + loi toi thieu 0,02 m, (c) kep van toc max(max_vel, |v0|) + bo B-spline gia toc > 1,5 max_acc. */
+  bool   dyn_em_v2_ = false;
+  /* [CD2 25/11] (d) v2 + goi vi ke hoach cuoi du doan cham ma 0 thao tac dat nguong -> giu ke hoach A*, khong du phong
+     max-min (k9 I3T5 h8: du phong chon 'ngang 180 do' chay cung chieu vat can doc hanh lang -> het gio). */
+  bool   dyn_em_keep0_ = false;
+  double em_zmin_ = -1e5, em_zmax_ = 1e5;   // = search/z_min, search/z_max
   /* [CD2] Huong mui (planYaw). 0 = goc; 1 = sua loi quan goc; 2 = 1 + giu huong khi
      UAV gan dung yen (quang di trong forward_t < yaw_hold_dist_) */
   int    yaw_mode_      = 0;

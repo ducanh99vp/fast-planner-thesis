@@ -463,6 +463,8 @@ void KinodynamicAstar::setParam(ros::NodeHandle& nh)
   nh.param("search/dyn_escape_floor", dyn_escape_floor_, 0.0);   // [CD2 P3 26/10] 0 = nhu cu (chi can ngoai than)
   nh.param("search/dyn_tmax", dyn_tmax_, 3.0);       // [CD2 P3]
   nh.param("search/z_max", z_max_, 1e5);    // [CD2 21/10]
+  nh.param("search/shot_goal_zm", shot_goal_zm_, -1.0);   // [CD2 27/11] <= 0 = nhu cu
+  if (shot_goal_zm_ > 0.0) ROS_WARN("[CD2 dich] one-shot toi dich duoc phep ra ngoai dai z toi z dich +- %.2f m", shot_goal_zm_);
   nh.param("search/max_search_time", max_search_time_, -1.0);   // [CD2 Indoor] <= 0 = tat
   escape_active_ = false;
   nh.param("search/optimistic", optimistic_, true);
@@ -583,7 +585,10 @@ bool KinodynamicAstar::computeShotTraj(Eigen::VectorXd state1, Eigen::VectorXd s
     // if (edt_environment_->evaluateCoarseEDT(coord, -1.0) <= margin_) {
     //   return false;
     // }
-    if (coord(2) < zlo_ || coord(2) > zhi_) return false;   // [CD2 21/10] dai do cao
+    /* [CD2 27/11] dai do cao noi ra de chua z dich (+- shot_goal_zm_) */
+    const double zlo_s = shot_goal_zm_ > 0.0 ? std::min(zlo_, state2(2) - shot_goal_zm_) : zlo_;
+    const double zhi_s = shot_goal_zm_ > 0.0 ? std::max(zhi_, state2(2) + shot_goal_zm_) : zhi_;
+    if (coord(2) < zlo_s || coord(2) > zhi_s) return false;   // [CD2 21/10] dai do cao
     if (dynHit(coord, shot_t0_ + time)) return false;          // [CD2 P3]
     if (occupiedForSearch(coord))   // [CD2] co bong bong thoat
     {

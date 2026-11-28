@@ -147,6 +147,9 @@ class KinodynamicAstar {
   /* [CD2 21/10] Dai do cao cho A* cuc bo (mac dinh tat). Noi ra cho chua do cao xuat phat, neu khong
      UAV dang o ngoai dai thi moi nut deu bi loai. Chan bay qua dau vat can tru + bot khong gian tim. */
   double z_min_ = -1e5, z_max_ = 1e5, zlo_ = -1e5, zhi_ = 1e5;
+  /* [CD2 27/11] > 0: doan one-shot toi dich duoc phep ra ngoai dai z toi (z dich +- shot_goal_zm_). OUT: z dich 0,5 = san dai
+     search/z_min 0,5 -> shot ket thuc dung san, bi loai 36% (vs 3% khi san < 0,5) -> NEAR_END, quy dao het cach dich ~1 m. */
+  double shot_goal_zm_ = -1.0;
   /* [CD2 P3] Kiem vat can dong THEO THOI GIAN: nut o thoi diem t (tinh tu diem xuat phat) bi loai neu
      cach vat can du doan TAI t duoi dyn_margin_. Chi xet t <= dyn_tmax_. t_base_ = thoi gian tuyet doi
      cua diem xuat phat (planner dat truoc moi lan tim). */

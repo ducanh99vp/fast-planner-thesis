@@ -58,6 +58,14 @@ void KinoReplanFSM::init(ros::NodeHandle& nh) {
   nh.param("fsm/guide_replan_t", guide_replan_t_, 1.0); // [CD1]
   nh.param("fsm/replan_latency", replan_latency_, -1.0);   // [CD2 Indoor] <= 0 = ban goc
   nh.param("fsm/replan_latency_em", replan_latency_em_, -1.0);   // [CD2 10/11] <= 0 = tat
+  nh.param("fsm/khan_gen", khan_gen_, false);   // [CD2 24/11] false = nhu cu
+  if (khan_gen_) ROS_WARN("[CD2 khan] lap ke hoach that bai + quy dao cu sap cham -> bat khan cap (ca o GEN_NEW_TRAJ)");
+  nh.param("fsm/near_goal_check", near_goal_check_, false);   // [CD2 27/11] false = nhu cu
+  nh.param("fsm/near_goal_tol", near_goal_tol_, 0.2);
+  nh.param("fsm/near_goal_replan_t", near_goal_replan_t_, 0.5);
+  if (near_goal_check_)
+    ROS_WARN("[CD2 dich] gan dich: quy dao khong ket thuc o dich (cach >= %.2f m hoac v cuoi >= %.2f m/s) -> lap lai khi da bat dau "
+             "va con < %.2f s", near_goal_tol_, near_goal_tol_, near_goal_replan_t_);
   takeoff_planned_ = false;
 
   nh.param("fsm/waypoint_num", waypoint_num_, -1);
@@ -230,6 +238,7 @@ void KinoReplanFSM::execFSMCallback(const ros::TimerEvent& e) {
       } else {
         // have_target_ = false;
         // changeFSMExecState(WAIT_TARGET, "FSM");
+        khanKhiThatBai();   // [CD2 24/11]
         changeFSMExecState(GEN_NEW_TRAJ, "FSM");
       }
       break;
@@ -265,6 +274,20 @@ void KinoReplanFSM::execFSMCallback(const ros::TimerEvent& e) {
 
       } else if ((end_pt_ - pos).norm() < no_replan_thresh_) {
         // cout << "near end" << endl;
+        /* [CD2 27/11] near_goal_check_: quy dao dang bay KHONG ket thuc o dich (A* NEAR_END) thi lap lai truoc khi no het —
+           nhung chi khi no DA BAT DAU va con < near_goal_replan_t_ giay. Ban dau (roi xuong luat thuong) gay BAO LAP LAI:
+           quy dao NEAR_END ngan 0,3-0,9 s < guide_replan_t_ -> lap lai moi chu ky FSM (k10 I3 h9: 30 quy dao / 6 s, cach
+           nhau 0,06 s, nghieng 104,9 do). */
+        if (near_goal_check_) {
+          const bool toi_dich =
+              (info->position_traj_.evaluateDeBoorT(info->duration_) - end_pt_).norm() < near_goal_tol_ &&
+              info->velocity_traj_.evaluateDeBoorT(info->duration_).norm() < near_goal_tol_;
+          const double t_that = (time_now - info->start_time_).toSec();
+          if (!toi_dich && t_that >= 0.0 && info->duration_ - t_that < near_goal_replan_t_) {
+            changeFSMExecState(REPLAN_TRAJ, "GAN DICH");
+            return;
+          }
+        }
         return;
 
       } else if ((info->start_pos_ - pos).norm() < replan_thresh_ &&
@@ -326,6 +349,7 @@ void KinoReplanFSM::execFSMCallback(const ros::TimerEvent& e) {
       } else if (stopIfUnsafe(t_ban_giao)) {
         changeFSMExecState(EXEC_TRAJ, "STOP");
       } else {
+        khanKhiThatBai();   // [CD2 24/11]
         changeFSMExecState(GEN_NEW_TRAJ, "FSM");
       }
       break;
@@ -715,6 +739,17 @@ bool KinoReplanFSM::stopIfUnsafe(const ros::Time& t0) {
   if (planner_manager_->checkTrajCollision(dist)) return false;   // quy dao cu con an toan
   cout << "[CD2] lap ke hoach that bai + quy dao cu sap cham (" << dist << " m) -> phanh dung" << endl;
   return planStopTraj(t0);
+}
+
+/* [CD2 24/11] Lap ke hoach that bai, sap sang GEN_NEW_TRAJ (UAV van bay quy dao cu, traj_server keo dai no). Phep
+   kiem 20 Hz khong chay o GEN_NEW_TRAJ nen kiem o day, cung phep kiem; sap cham thi bat khan_cap_ cho lan thu sau
+   (tre ngan replan_latency_em_, A* noi bien toi dyn_margin_em_, thu vien thao tac neu bat). */
+void KinoReplanFSM::khanKhiThatBai() {
+  if (!khan_gen_ || khan_cap_) return;
+  double dist;
+  if (planner_manager_->checkTrajCollision(dist, dodge_traj_)) return;   // quy dao cu con an toan
+  cout << "[CD2 khan] lap ke hoach that bai + quy dao cu sap cham (" << dist << " m) -> bat khan cap" << endl;
+  khan_cap_ = true;
 }
 
 bool KinoReplanFSM::planStopTraj(const ros::Time& t0) {

@@ -103,6 +103,17 @@ private:
   double replan_latency_em_ = -1.0;
   bool   khan_cap_ = false;
   bool   som_ = false;   // [CD2 13/11] huong 4: lap lai vi vat can doi van toc -> cung dung tre ngan, KHONG noi bien A*
+  /* [CD2 24/11] true: lap ke hoach that bai (REPLAN_TRAJ / GEN_NEW_TRAJ) ma quy dao cu UAV dang bay sap cham -> bat
+     khan_cap_. Phep kiem 20 Hz chi chay o EXEC_TRAJ, nen truoc day lan lap DINH KY that bai thi o GEN_NEW_TRAJ
+     khan_cap_ khong bao gio bat (g5 OUT h32 KUTNWBEPG: 51 lan that bai trong 1,8 s, -0,196 m). false = nhu cu. */
+  bool khan_gen_ = false;
+  /* [CD2 27/11] true: luat goc "trong thresh_no_replan_ quanh dich thi khong lap lai" CHI ap dung khi quy dao dang bay THAT SU
+     ket thuc o dich (diem cuoi cach end_pt_ < near_goal_tol_ va van toc cuoi < near_goal_tol_). A* NEAR_END lam quy dao dung
+     cach dich ~1 m con 1,2 m/s -> het quy dao -> treo/phanh -> lap tu odom (KUTNWBRAXG: 36/37 lan, I3 h6 nghieng 47,3). */
+  bool   near_goal_check_ = false;
+  double near_goal_tol_   = 0.2;
+  double near_goal_replan_t_ = 0.5;   // lap lai khi quy dao (da bat dau) con < ngan nay giay
+  void khanKhiThatBai();
   double treLapKeHoach() const {
     return ((khan_cap_ || som_) && replan_latency_em_ > 0.0) ? replan_latency_em_ : replan_latency_;
   }

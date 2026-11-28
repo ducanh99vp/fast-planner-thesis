@@ -454,9 +454,9 @@ void BsplineOptimizer::combineCost(const std::vector<double>& x, std::vector<dou
   }
   if (cost_function_ & DISTANCE) {
     calcDistanceCost(g_q_, f_distance, g_distance_);
-    f_combine += lambda2_ * f_distance;
+    f_combine += lambda2_ * dist_scale_ * f_distance;   // [CD2 26/11] dist_scale_ = 1 nhu goc
     for (int i = 0; i < variable_num_ / dim_; i++)
-      for (int j = 0; j < dim_; j++) grad[dim_ * i + j] += lambda2_ * g_distance_[i + order_](j);
+      for (int j = 0; j < dim_; j++) grad[dim_ * i + j] += lambda2_ * dist_scale_ * g_distance_[i + order_](j);
   }
   if (cost_function_ & FEASIBILITY) {
     calcFeasibilityCost(g_q_, f_feasibility, g_feasibility_);

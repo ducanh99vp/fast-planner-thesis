@@ -87,6 +87,10 @@ public:
   bool globalPathFree(const vector<Eigen::Vector3d>& path, size_t from);   // [CD1]
   bool segmentFree(const Eigen::Vector3d& a, const Eigen::Vector3d& b);    // [CD1]
   bool guide_ignore_dyn_ = false;   // [CD2 21/10] tam nhin chon dich tam bo qua vet quet
+  /* [CD2 25/11] Diem xuat phat ngoai dai do cao cua A* toan cuc (astar/z_min..z_max) thi tim tu diem cung (x, y),
+     z kep vao dai (k9 I3T5 h8 KUTNWBEPGF: UAV ne len z 2,54 > 2,0 -> A* chi mo 1 nut, mat duong toan cuc ~27 s). */
+  bool   guide_zclamp_ = false;
+  double guide_zmin_ = -1e5, guide_zmax_ = 1e5;
   bool inDynSweep(const Eigen::Vector3d& p) {   // [CD2 21/10] o chi do vet quet
     return edt_environment_->sdf_map_->getInflateOccupancy(p) == 1 && edt_environment_->sdf_map_->getDynOnly(p) == 1;
   }
@@ -95,6 +99,9 @@ public:
   void setStartEscape(double r) { kino_path_finder_->setStartEscape(r); }                  // [CD2]
 
 private:
+  /* [CD2 24/11] Thu vien thao tac khan cap (pp_.dyn_em_lib_). true = da dat local_data_ bang thao tac duoc chon. */
+  bool emergencyManeuver(const Eigen::Vector3d& p0, const Eigen::Vector3d& v0, const Eigen::Vector3d& a0,
+                         const ros::Time& t0, const Eigen::Vector3d& goal, const char* ly_do = "A* het duong");
   /* main planning algorithms & modules */
   SDFMap::Ptr sdf_map_;
 
