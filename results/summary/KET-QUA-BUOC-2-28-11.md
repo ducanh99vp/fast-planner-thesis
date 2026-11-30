@@ -2,7 +2,7 @@
 
 Tiếp theo `KET-QUA-VAT-CAN-DOI-HUONG-17-11.md` (đợt g1–g4, chốt KUTN cho vật cản đổi hướng). Mã: commit `246fa43`, nhánh `cd2-lam-lai`.
 
-**Cấu hình cuối của bước 2 CHƯA chốt.**
+**Chốt 30/11: cấu hình cuối là GD (`TN2P3LDMGT3HC28KUTNWBRAXGD`).** Xem mục "Chốt cấu hình" ở cuối tệp.
 
 ## Mục tiêu
 
@@ -207,10 +207,7 @@ Cùng hạt KHÔNG có nghĩa là cùng chuyển động vật cản. Tỉ lệ 
 
 ## Ghi chú và hạn chế
 
-- **Chưa chốt cấu hình cuối của bước 2.** Hai ứng viên:
-  - GDE: 279/280, 280/280 không va chạm. Đổi lại thư viện tốn η +0,05…0,10 và T_f +2…5 s ở 22/280 lượt có gọi.
-  - RA hoặc G: 279/280, đơn giản hơn.
-  - Về an toàn, hai nhóm này không phân biệt được bằng thống kê.
+- Cấu hình cuối GD chưa chạy trên kịch bản mới (hạt 11–20 trong nhà, 41–80 ngoài trời).
 - I3T5 h8 (bị dồn dọc hành lang khi khởi đầu trễ) là hạn chế.
 - Tường không có ràng buộc cứng 0,267 m. Các lượt sát tường còn lại phụ thuộc may rủi về thời gian.
 - Chưa sửa: nghiêng do mũi quay nhanh (yaw_dot > 150°/s).
@@ -228,3 +225,12 @@ Cùng hạt KHÔNG có nghĩa là cùng chuyển động vật cản. Tỉ lệ 
 - GDE so với GD / G, kèm số lần gọi thư viện: `~/cd2_chan_doan_16-10/scripts/ket_qua_kutnwbraxgde.py`, kết quả ở `runs/ket_qua_kutnwbraxgde_28-11.txt`.
 - Tái lập vật cản: `tai_lap_vat_can.py`, `so_khong_ghep_cap.py` (kết quả `runs/so_khong_ghep_cap_27-11.txt`).
 - Hết quỹ đạo trước đích: `het_quy_dao_gan_dich.py`.
+
+## Chốt cấu hình (30/11)
+
+Cấu hình cuối của bước 2, dùng chung cho cả ba loại vật cản: **GD = `TN2P3LDMGT3HC28KUTNWBRAXGD`** (commit `246fa43`).
+
+- Tiêu chí: các cấu hình RA, X, G, GD, GDE đều 279/280 và không phân biệt được về an toàn, nên chọn cấu hình mà mọi thành phần có tác dụng đo được và sửa một kiểu hỏng đã biết nguyên nhân.
+- Giữ: R, A (suýt chạm ngoài trời 7 → 0, p 0,014); X (sửa kế hoạch cắt góc cửa, RA I5D h8 0,257); G (hụt lệnh > 0,05 s ngoài trời 8 → 0); D (sửa NEAR_END, G I3 h6 0,244; hết quỹ đạo trước đích 32 → 0).
+- Bỏ: E (thư viện thao tác khẩn cấp): chưa chứng minh được tác dụng; ở các lượt có gọi η +0,05…0,10, T_f +2…5 s.
+- GD: 279/280 (ngoài trời 119/120, trong nhà 160/160); tường min trong nhà 0,271; lượt hỏng k10 OUT h7 vật cản động 0,262 (lấn 5 mm). Trên kịch bản dọc trục 239/240 (HC28KU 240/240).
