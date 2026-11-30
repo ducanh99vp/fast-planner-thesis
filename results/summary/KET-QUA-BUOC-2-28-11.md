@@ -207,8 +207,9 @@ Cùng hạt KHÔNG có nghĩa là cùng chuyển động vật cản. Tỉ lệ 
 
 ## Ghi chú và hạn chế
 
-- Cấu hình cuối GD chưa chạy trên kịch bản mới (hạt 11–20 trong nhà, 41–80 ngoài trời).
+- GD đã chạy trên kịch bản mới ngày 30/11 (hạt 11–20 trong nhà, 41–80 ngoài trời): 279/280, bằng bộ hạt gốc (xem mục cuối).
 - I3T5 h8 (bị dồn dọc hành lang khi khởi đầu trễ) là hạn chế.
+- k12 I3 h20 (hành lang cụt bị hai vật cản đi thành cụm chặn ngang, hết giờ nhưng an toàn) là hạn chế do kịch bản.
 - Tường không có ràng buộc cứng 0,267 m. Các lượt sát tường còn lại phụ thuộc may rủi về thời gian.
 - Chưa sửa: nghiêng do mũi quay nhanh (yaw_dot > 150°/s).
 - Gia tốc tối đa 3,0 m/s² không tăng an toàn đo được mà làm T_f tăng 2,7 s → giữ 1,5 m/s².
@@ -225,6 +226,8 @@ Cùng hạt KHÔNG có nghĩa là cùng chuyển động vật cản. Tỉ lệ 
 - GDE so với GD / G, kèm số lần gọi thư viện: `~/cd2_chan_doan_16-10/scripts/ket_qua_kutnwbraxgde.py`, kết quả ở `runs/ket_qua_kutnwbraxgde_28-11.txt`.
 - Tái lập vật cản: `tai_lap_vat_can.py`, `so_khong_ghep_cap.py` (kết quả `runs/so_khong_ghep_cap_27-11.txt`).
 - Hết quỹ đạo trước đích: `het_quy_dao_gan_dich.py`.
+- GD trên kịch bản mới (30/11): CSV `results/raw/cd2_{in,out}_{k11,k12,g6}_*_tn2p3ldmgt3hc28kutnwbraxgd_20261130.csv`; bảng `tong_hop_gd_moi.py`; đợt chạy `chay_gd_moi.sh`.
+- Lượt k12 I3 h20: `xem_i3h20.py`, `xem_i3h20_vc.py` (tham số: đường dẫn bag); khe hành lang đông theo hạt: `khe_i3.py` (chạy trong `bag_b1/`).
 
 ## Chốt cấu hình (30/11)
 
@@ -234,3 +237,48 @@ Cấu hình cuối của bước 2, dùng chung cho cả ba loại vật cản: 
 - Giữ: R, A (suýt chạm ngoài trời 7 → 0, p 0,014); X (sửa kế hoạch cắt góc cửa, RA I5D h8 0,257); G (hụt lệnh > 0,05 s ngoài trời 8 → 0); D (sửa NEAR_END, G I3 h6 0,244; hết quỹ đạo trước đích 32 → 0).
 - Bỏ: E (thư viện thao tác khẩn cấp): chưa chứng minh được tác dụng; ở các lượt có gọi η +0,05…0,10, T_f +2…5 s.
 - GD: 279/280 (ngoài trời 119/120, trong nhà 160/160); tường min trong nhà 0,271; lượt hỏng k10 OUT h7 vật cản động 0,262 (lấn 5 mm). Trên kịch bản dọc trục 239/240 (HC28KU 240/240).
+
+## GD trên kịch bản mới (30/11)
+
+Cùng 5 kịch bản như bộ 280 lượt, đổi hạt: trong nhà 8 tuyến × hạt 11–20 (vận tốc đều k11, không đều k12), ngoài trời hạt 41–80 với 24 vật cản (đều k11, không đều k12, đổi hướng g6). Hạt khác bộ gốc nên so sánh không ghép cặp (Fisher, Mann-Whitney).
+
+| Kịch bản | An toàn gốc | An toàn mới | η trung vị gốc / mới | T_f tb gốc / mới (s) |
+|---|---|---|---|---|
+| Đổi hướng, ngoài trời | 40/40 | 40/40 | 1,171 / 1,115 | 38,9 / 37,4 |
+| Vận tốc đều, ngoài trời | 40/40 | 40/40 | 1,059 / 1,059 | 34,2 / 33,4 |
+| Vận tốc không đều, ngoài trời | 39/40 | 40/40 | 1,080 / 1,076 | 34,5 / 34,2 |
+| Vận tốc đều, trong nhà | 80/80 | 80/80 | 1,033 / 1,050 | 22,7 / 22,8 |
+| Vận tốc không đều, trong nhà | 80/80 | 79/80 | 1,070 / 1,062 | 23,6 / 24,3 |
+| **Tổng** | **279/280** | **279/280** (CP95 98,0–100 %) | 1,069 / 1,067 (p 0,81) | 28,6 / 28,5 (p 0,75) |
+
+- Fisher an toàn p = 1,0 ở mọi dòng.
+- Ngoài trời: suýt chạm (< 0,4 m) 1 so với 1 (lượt mới: g6 h73, 0,305 m); vật cản động min 0,305 so với 0,262.
+- Trong nhà: tường min 0,287 so với 0,271; 2 lượt sát ngưỡng, cùng ở I3T5 h19 (0,287–0,299).
+- Nghiêng > 25°: 5 so với 13 (chưa kiểm định).
+
+→ Kết quả của GD trên bộ hạt gốc **tái lập** trên bộ hạt mới, cả về an toàn lẫn độ dài đường bay.
+
+### Hết giờ ở k12 I3 h20: hành lang cụt bị hai vật cản đi thành cụm chặn ngang
+
+1. Bản đồ I3 là hành lang chữ L rộng 3 m (tường hành lang đông ở x = 7,0 và 10,0). Đích (8,5; 8,5) nằm ở đầu cụt hành lang đông, không có đường khác.
+2. Hai vật cản ở hành lang đông đi cùng chiều về phía UAV: hộp 0,6 × 0,6 × 3,0 m ở x = 8,23 và trụ Ø0,5 m cao 1,8 m ở x = 8,92.
+   - Khe còn lại: 0,88 / 0,14 / 0,78 m. Về vật lý chỉ cần 0,534 m (0,267 m mỗi bên).
+   - Planner cần khoảng 0,28 m tới tường, 0,3 m tới vật cản và thêm vùng bất định (tới 0,5 m), nên coi như không có khe nào lọt. Đây là ước lượng từ tham số, chưa kiểm bằng log A*.
+   - Không bay vượt được: trụ 1,8 + 0,3 = 2,1 m, vượt dải z 2,0 m; hộp cao 3,0 m.
+3. UAV dừng ở y = 1,65 (t = 26 s), lùi 11 m về góc hành lang (t = 40 s) và né sang hành lang nam. Sau khi hai vật cản bật lại ở biên, UAV bám sau chúng 1,2–3 m với vận tốc của chúng (0,3–1,2 m/s). Hết 60 s khi còn cách đích khoảng 4–6 m. Vật cản động min 0,713 m, tường min 0,486 m, A* không thất bại lần nào.
+4. So sánh với 40 lượt I3 khác của GD (hạt 1–20, hai chế độ vận tốc):
+
+| Hạt (I3) | Khe rộng nhất | Đi thành cụm* | Kết quả (đều / không đều) |
+|---|---|---|---|
+| h15 | 0,68 m | 4 % | tới đích 29,0 / 30,6 s |
+| h16 | 1,08 m | 92 / 85 % | tới đích 38,2 / 45,2 s |
+| h20 | 0,88 m | 0 / 74 % | tới đích 28,9 s / hết giờ |
+
+\* Hai vật cản cách nhau theo y dưới 2 m và đi cùng chiều, tính theo tỉ lệ thời gian của cả lượt.
+
+   - Không phải do đông: số vật cản trong hành lang đông thay đổi 0–4 theo hạt. Các hạt có 3–4 vật cản (h5, h7, h14, h17) đều tới đích sau 27,6–35,6 s.
+   - Khe hẹp mà không đi thành cụm (h15), hoặc đi thành cụm mà khe rộng (h16), đều tới đích. Hết giờ chỉ xảy ra khi cả hai cùng có.
+   - Ở hạt 20, vị trí ngang của hai vật cản giống nhau ở hai chế độ. Chỉ khi vận tốc không đều, đổi tốc mới làm chúng dồn thành cụm.
+5. Cùng họ với I3T5 h8 (bị dồn dọc hành lang), nhưng ở đây không cần khởi đầu trễ.
+
+→ Ghi nhận là **hạn chế do kịch bản**. Lượt này an toàn với cả vật cản động và tường. Không sửa đổi nào nhắm vào trường hợp này.
