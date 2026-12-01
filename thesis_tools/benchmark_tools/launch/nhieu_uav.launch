@@ -24,6 +24,8 @@
   <arg name="dyn_seed"      default="-1"/>
   <arg name="dyn_var_speed" default="false"/>
   <arg name="dyn_var_dir"   default="false"/>
+  <!-- [M7a] vung cam dat vat can dong luc sinh "x,y,r;..." (rong = nhu CD2); dung khi diem xuat phat / dich nam trong vung vat can -->
+  <arg name="no_spawn"      default=""/>
 
   <!-- [M7a buoc 3-4] true = moi UAV dua quy dao hai UAV kia vao bo du doan P3 (tranh nhau); false = nhu buoc 2 -->
   <arg name="tranh_nhau" default="true"/>
@@ -35,6 +37,16 @@
   <arg name="x0" default="-19.0"/> <arg name="y0" default="-3.5"/>
   <arg name="x1" default="-19.0"/> <arg name="y1" default="0.0"/>
   <arg name="x2" default="-19.0"/> <arg name="y2" default="3.0"/>
+
+  <!-- [M7a] dich cua 3 UAV (mac dinh x = 19, cung hang y voi diem xuat phat) va bo do metric_logger_nhieu:
+       out_csv rong (mac dinh) = khong chay bo do, phat dich bang tay; co out_csv = tu phat dich, do, ghi 1 dong roi tat launch -->
+  <arg name="gx0" default="19.0"/> <arg name="gy0" default="$(arg y0)"/>
+  <arg name="gx1" default="19.0"/> <arg name="gy1" default="$(arg y1)"/>
+  <arg name="gx2" default="19.0"/> <arg name="gy2" default="$(arg y2)"/>
+  <arg name="out_csv" default=""/>
+  <arg name="config"  default="GD"/>
+  <arg name="trial"   default="0"/>
+  <arg name="timeout" default="70.0"/>
 
   <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
   <node pkg="map_generator" name="random_forest" type="random_forest" output="screen">
@@ -82,6 +94,7 @@
     <param name="obj_generator/unstick"       value="2.5"/>
     <param name="obj_generator/z_margin"      value="0.0" type="double"/>
     <param name="obj_generator/spawn_boxes"   value="" type="str"/>
+    <param name="obj_generator/no_spawn"      value="$(arg no_spawn)" type="str"/>   <!-- [M7a] -->
     <param name="obj_generator/seed"          value="$(arg dyn_seed)" type="int"/>
     <param name="obj_generator/start_on_goal" value="true" type="bool"/>
     <param name="obj_generator/var_speed" value="$(arg dyn_var_speed)" type="bool"/>
@@ -130,4 +143,21 @@
       <arg name="neighbors" value="$(arg nb2)"/>
     </include>
   </group>
+
+  <!-- 4. [M7a] Bo do 3 UAV (chi chay khi co out_csv) -->
+  <node pkg="benchmark_tools" type="metric_logger_nhieu.py" name="metric_logger_nhieu" output="screen" required="true"
+        if="$(eval arg('out_csv') != '')">
+    <param name="out_csv"    value="$(arg out_csv)"/>
+    <param name="map_name"   value="OUT"/>
+    <param name="config"     value="$(arg config)"/>
+    <param name="trial"      value="$(arg trial)"/>
+    <param name="n_uav"      value="3"/>
+    <param name="goals"      value="$(arg gx0),$(arg gy0);$(arg gx1),$(arg gy1);$(arg gx2),$(arg gy2)"/>
+    <param name="goal_z"     value="0.5"/>
+    <param name="timeout"    value="$(arg timeout)"/>
+    <param name="goal_tol"   value="0.6"/>
+    <param name="uav_radius" value="0.267"/>
+    <param name="goal_delay" value="4.0"/>
+    <param name="takeoff_height" value="0.5"/>
+  </node>
 </launch>

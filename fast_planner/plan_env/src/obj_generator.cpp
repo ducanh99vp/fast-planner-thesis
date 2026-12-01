@@ -110,6 +110,16 @@ vector<Eigen::Vector4d> spawn_boxes;
    thieu truc = -1 = theo quy tac xen ke chung. Trong hanh lang vat can di DOC hanh lang:
    neu di ngang thi no bat qua bat lai giua hai vach nhu can gat nuoc (khong thuc te). */
 vector<int> spawn_axis;
+/* [Luan van - M7a] Vung CAM dat vat can luc sinh: "x,y,r;x,y,r;..." (rong = khong co, nhu cu). Vat can khong duoc dat
+   sao cho tam cach (x, y) duoi r + nua duong cheo day cua no. Dung cho kich ban nhieu UAV co diem xuat phat / dich
+   nam trong vung vat can dong. Danh sach rong thi khong lan rut nao bi loai -> chuoi so ngau nhien y nhu cu. */
+vector<Eigen::Vector3d> no_spawn;
+bool inNoSpawn(const Eigen::Vector3d& pos, const Eigen::Vector3d& scale) {
+  const double half_diag = 0.5 * std::hypot(scale(0), scale(1));
+  for (const auto& z : no_spawn)
+    if (std::hypot(pos(0) - z(0), pos(1) - z(1)) < z(2) + half_diag) return true;
+  return false;
+}
 /* [CD2 19/10] Truong thu 6 (tuy chon) "x0,x1,y0,y1,truc,n": vung nay nhan CO DINH n vat can dau
    tien (theo thu tu vung), de dat duoc vd 1 vat can sat tuong + 1 vat can giua hanh lang.
    Vat can con lai (hoac khong vung nao co n) van chon vung ngau nhien theo dien tich. */
@@ -234,6 +244,17 @@ int main(int argc, char** argv) {
     }
     if (!spawn_boxes.empty()) ROS_INFO("[dynamic]: %lu vung sinh vat can", (unsigned long)spawn_boxes.size());
   }
+  {
+    std::string ns;
+    node.param("obj_generator/no_spawn", ns, std::string(""));   // [Luan van - M7a]
+    std::stringstream ss(ns);
+    std::string item;
+    while (std::getline(ss, item, ';')) {
+      double x, y, r;
+      if (sscanf(item.c_str(), "%lf,%lf,%lf", &x, &y, &r) == 3) no_spawn.push_back(Eigen::Vector3d(x, y, r));
+    }
+    if (!no_spawn.empty()) ROS_WARN("[dynamic][M7a]: %lu vung cam dat vat can", (unsigned long)no_spawn.size());
+  }
   node.param("obj_generator/start_on_goal", _start_on_goal, false);
   node.param("obj_generator/var_speed", _var_speed, false);   // [CD2 13/11]
   node.param("obj_generator/spd_min",   _spd_min,   0.3);
@@ -335,7 +356,7 @@ int main(int argc, char** argv) {
           box_axis = spawn_axis[q_fix];
           pos = Eigen::Vector3d(uniform_real_distribution<double>(b(0), b(1))(eng),
                                 uniform_real_distribution<double>(b(2), b(3))(eng), 0.5 * scale(2));
-          if (!hitStatic(pos, probe)) break;
+          if (!hitStatic(pos, probe) && !inNoSpawn(pos, scale)) break;   // [Luan van - M7a] + vung cam
           if (tryk == 199) ROS_WARN("[dynamic]: vat can %d khong tim duoc cho dat trong, dat tam", i);
           continue;
         }
@@ -353,7 +374,7 @@ int main(int argc, char** argv) {
         pos = Eigen::Vector3d(uniform_real_distribution<double>(bx(0), bx(1))(eng),
                               uniform_real_distribution<double>(bx(2), bx(3))(eng), 0.5 * scale(2));
       }
-      if (!hitStatic(pos, probe)) break;
+      if (!hitStatic(pos, probe) && !inNoSpawn(pos, scale)) break;   // [Luan van - M7a] + vung cam
       if (tryk == 199)
         ROS_WARN("[dynamic]: vat can %d khong tim duoc cho dat trong, dat tam", i);
     }
