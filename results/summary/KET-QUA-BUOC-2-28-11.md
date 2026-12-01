@@ -214,7 +214,8 @@ Cùng hạt KHÔNG có nghĩa là cùng chuyển động vật cản. Tỉ lệ 
 - Chưa sửa: nghiêng do mũi quay nhanh (yaw_dot > 150°/s).
 - Gia tốc tối đa 3,0 m/s² không tăng an toàn đo được mà làm T_f tăng 2,7 s → giữ 1,5 m/s².
 - Mỗi cấu hình đo một đợt 280 lượt trên một bộ hạt. Giữa hai đợt cùng mã có nhiễu η khoảng 0,04 ở 40 lượt (KUTNWBEPGF so với KUTNWBEPG).
-- Chưa chạy P0 (Fast-Planner gốc) và TN2I2C trên bộ thử này.
+- Fast-Planner gốc (cấu hình `M3B`) đã chạy trên bộ thử ngày 30/11–01/12: 58/280 (xem mục cuối). TN2I2C chưa chạy trên bộ thử này.
+- So với Fast-Planner gốc, η ngoài trời không cùng không gian tìm kiếm: GD giới hạn A* trong z 0,5–2,0 m, còn gốc bay vượt đỉnh cột 3 m ở 93/120 lượt.
 - Ngày 27/11 máy ngủ giữa đợt GD: đồng hồ ROS nhảy 11238 s, k10 h21 ghi hết giờ giả. Lượt này đã chạy lại (tiền tố k10r) và thay vào CSV; bản gốc lưu ở `~/cd2_chan_doan_16-10/runs/sao_luu_k10_gd_may_ngu/`.
 
 ## Dữ liệu và script
@@ -228,6 +229,7 @@ Cùng hạt KHÔNG có nghĩa là cùng chuyển động vật cản. Tỉ lệ 
 - Hết quỹ đạo trước đích: `het_quy_dao_gan_dich.py`.
 - GD trên kịch bản mới (30/11): CSV `results/raw/cd2_{in,out}_{k11,k12,g6}_*_tn2p3ldmgt3hc28kutnwbraxgd_20261130.csv`; bảng `tong_hop_gd_moi.py`; đợt chạy `chay_gd_moi.sh`.
 - Lượt k12 I3 h20: `xem_i3h20.py`, `xem_i3h20_vc.py` (tham số: đường dẫn bag); khe hành lang đông theo hạt: `khe_i3.py` (chạy trong `bag_b1/`).
+- Fast-Planner gốc (30/11–01/12): CSV `results/raw/cd2_{in,out}_{k9,k10,g5}_*_m3b_20261130.csv`; đợt chạy `chay_p0.sh`; bảng `tong_hop_p0.py` (kết quả `runs/tong_hop_p0_30-11.txt`); số cho tài liệu `so_lieu_p0_tai_lieu.py`; sát cột ngoài trời `p0_tuong_out.py`, `p0_do_cao_out.py`, bản đồ tĩnh dựng lại bằng `lay_ban_do_out.py` (kết quả ở `~/cd2_chan_doan_16-10/p0_tuong/`).
 
 ## Chốt cấu hình (30/11)
 
@@ -282,3 +284,35 @@ Cùng 5 kịch bản như bộ 280 lượt, đổi hạt: trong nhà 8 tuyến �
 5. Cùng họ với I3T5 h8 (bị dồn dọc hành lang), nhưng ở đây không cần khởi đầu trễ.
 
 → Ghi nhận là **hạn chế do kịch bản**. Lượt này an toàn với cả vật cản động và tường. Không sửa đổi nào nhắm vào trường hợp này.
+
+## Fast-Planner gốc trên bộ thử (30/11–01/12)
+
+Thuật toán gốc của CĐ1 (cấu hình `M3B` = `virtual_ceil:=-1.0`: tham số mặc định, không bản đồ trí nhớ, không đường dẫn toàn cục, không xử lý vật cản động) chạy trên đúng 280 kịch bản của bộ hạt gốc (k9, k10 trong nhà và ngoài trời, g5), ngày 20261130. Ghép cặp (McNemar cho an toàn, Wilcoxon cho η và T_f) ở trong nhà và vận tốc đều ngoài trời; không ghép cặp (Fisher, Mann-Whitney) ở đổi tốc và đổi hướng ngoài trời. η và T_f chỉ tính trên các lượt cả hai cùng tới đích (260 lượt; trong nhà bỏ I5D vì gốc hết giờ), nên cột GD trong nhà khác bảng trên.
+
+| Kịch bản | An toàn gốc | An toàn GD | p | Gốc hỏng: hết giờ / động / tĩnh | η trung vị gốc / GD | T_f tb gốc / GD (s) |
+|---|---|---|---|---|---|---|
+| Đổi hướng, ngoài trời | 7/40 | 40/40 | 1·10⁻¹⁵ | 0 / 31 / 11 | 1,012 / 1,171 | 30,6 / 38,9 |
+| Vận tốc đều, ngoài trời | 5/40 | 40/40 | 6·10⁻¹¹ | 0 / 32 / 13 | 1,013 / 1,059 | 30,7 / 34,2 |
+| Vận tốc không đều, ngoài trời | 6/40 | 39/40 | 5·10⁻¹⁵ | 0 / 34 / 11 | 1,011 / 1,080 | 30,8 / 34,5 |
+| Vận tốc đều, trong nhà | 23/80 | 80/80 | 1·10⁻¹⁷ | 10 / 47 / 1 | 1,004 / 1,030 | 22,1 / 22,8 |
+| Vận tốc không đều, trong nhà | 17/80 | 80/80 | 2·10⁻¹⁹ | 10 / 53 / 1 | 1,004 / 1,054 | 22,2 / 23,9 |
+| Ngoài trời | 18/120 | 119/120 | 3·10⁻⁴⁷ | 0 / 97 / 35 | 1,012 / 1,093 | 30,7 / 35,9 |
+| Trong nhà | 40/160 | 160/160 | 2·10⁻³⁶ | 20 / 100 / 2 | 1,004 / 1,033 | 22,1 / 23,4 |
+| **Tổng** | **58/280** (CP95 16,1–25,9 %) | **279/280** | 3·10⁻⁹⁹ | 20 / 197 / 37 | 1,011 / 1,061 (MW p 7·10⁻²³) | 26,1 / 29,1 |
+
+- Cột hỏng đếm riêng từng nguyên nhân; một lượt có thể hỏng vì nhiều nguyên nhân. Vật cản động min −0,296 m. Hết giờ: I5D 20/20 (không có bản đồ trí nhớ, như CĐ1). Tĩnh: 2 ở I5D, 35 ngoài trời (mục dưới).
+- Gốc theo tuyến trong nhà (đều + không đều): I1 7/20, I3 7/20, I3T 1/20, I3T5 1/20, I4D-R1 3/20, I4D-R2 12/20, I4D-R3 9/20, I5D 0/20.
+- η: GD dài hơn gốc ở từng kịch bản (p ≤ 4·10⁻⁴). T_f trong nhà không khác (p 0,48 và 0,07); ngoài trời GD chậm hơn 3,5–8,3 s (p ≤ 4·10⁻⁸).
+- 120 kịch bản vận tốc đều: gốc 28, P2 (f4, `tn2p2zr`) 108, GD 120 (McNemar gốc–P2 p 4·10⁻²², P2–GD p 5·10⁻⁴). Trên 110 kịch bản cả ba cùng tới đích: η trung vị 1,010 / 1,029 / 1,038 (Wilcoxon gốc–P2 p 1,5·10⁻⁵, P2–GD p 0,31).
+
+→ Phần an toàn của GD đến từ cách né vật cản động; cái giá là đường bay dài hơn gốc khoảng 5 %.
+
+### 35 lượt gốc sát vật cản tĩnh ngoài trời: bay vượt đỉnh cột
+
+1. Bản đồ tĩnh ngoài trời dựng lại (random_forest, seed 20260908) cho lại đúng d_min trong CSV ở cả 35 lượt (lệch ≤ 1 mm).
+2. Cả 35 lượt đều sát đỉnh cùng một cột cao 3 m quanh (11,6–12,2; −2,5…−1,9), ở z 3,09–3,18 m, t ≈ 26–28 s. d_min 0,136–0,226 m (trung vị 0,184); mỗi lượt một đoạn dưới 0,267 m dài 0,38–0,83 s.
+3. Kế hoạch B-spline đang bay lúc đó cũng chỉ cách 0,13–0,22 m (cả đoạn kế hoạch min < 0,267 ở 35/35) → kế hoạch tự cắt vào, không phải bám lệch. Gốc phình vật cản 0,099 m nên coi đường này là không va chạm.
+4. Gốc bay vượt đỉnh cột (z > 2,96) ở 93/120 lượt ngoài trời (z max trung vị 3,13, lớn nhất 4,80); GD z max ≤ 2,65 do dải A* 0,5–2,0 m. Trong nhà z max gốc trung vị 2,10 so với GD 1,33.
+5. Chỉ 5/35 lượt hỏng riêng vì cột (30 lượt còn lại cũng chạm vật cản động) → bỏ kiểu hỏng này, gốc ngoài trời cũng chỉ 23/120.
+
+→ Chốt 01/12: giữ Fast-Planner gốc đúng như CĐ1, không thêm trần. Ghi η ngoài trời không cùng không gian tìm kiếm là hạn chế của phép so sánh.
