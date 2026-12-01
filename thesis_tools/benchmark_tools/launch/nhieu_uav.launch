@@ -47,6 +47,8 @@
   <arg name="config"  default="GD"/>
   <arg name="trial"   default="0"/>
   <arg name="timeout" default="70.0"/>
+  <!-- [M7a doi hinh] do lech vi tri tung UAV so voi trong tam doi hinh "dx0,dy0;dx1,dy1;dx2,dy2" (rong = khong do e_F) -->
+  <arg name="doi_hinh" default=""/>
 
   <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
   <node pkg="map_generator" name="random_forest" type="random_forest" output="screen">
@@ -159,5 +161,6 @@
     <param name="uav_radius" value="0.267"/>
     <param name="goal_delay" value="4.0"/>
     <param name="takeoff_height" value="0.5"/>
+    <param name="formation"  value="$(arg doi_hinh)"/>
   </node>
 </launch>

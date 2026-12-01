@@ -94,6 +94,17 @@ Visualization Manager:
       Queue Size: 100
       Value: true
   - Class: rviz/Group
+    Name: doi_hinh
+    Enabled: true
+    Displays:
+    - Class: rviz/Marker
+      Enabled: true
+      Marker Topic: /m7a/doi_hinh
+      Name: tam_giac_chuan (+ lech, e_F)
+      Namespaces: {}
+      Queue Size: 100
+      Value: true
+  - Class: rviz/Group
     Name: uav0 (xanh duong)
     Enabled: true
     Displays:

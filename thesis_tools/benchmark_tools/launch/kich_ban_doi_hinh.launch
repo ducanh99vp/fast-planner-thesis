@@ -1,0 +1,32 @@
+<launch>
+  <!-- [Luan van - M7a] KICH BAN DOI HINH TAM GIAC tren ban do OUT: 3 UAV xuat phat theo doi hinh tam giac deu canh 2 m,
+       dinh huong ve dich (+x), cung bay ve MOT dich chung. Vi tri trong doi hinh gan MOT LAN luc khoi dong theo so thu tu
+       (buoc 5 cua M7a): uav0 = dinh truoc, uav1 = goc sau ben trai (+y), uav2 = goc sau ben phai (-y). Dich rieng moi UAV
+       = dich chung + do lech vi tri cua no. Do lech so voi trong tam: (1,155; 0), (-0,577; 1,0), (-0,577; -1,0).
+         xuat phat: trong tam (-18,5; 0)    -> uav0 (-17,35; 0,00) | uav1 (-19,08; 1,00) | uav2 (-19,08; -1,00)
+         dich chung: trong tam (17,85; -0,85) -> uav0 ( 19,00; -0,85) | uav1 ( 17,27; 0,15) | uav2 ( 17,27; -1,85)
+       Moi dinh cach cot >= 0,94 m (xuat phat) / >= 0,97 m (dich), deu nam ngoai vung vat can dong (|x| > 14); dinh truoc
+       o dich nam dung x = 19, gioi han bo lap ke hoach cho phep (cach mep ban do 1 m). Duong trong tam dai 36,4 m.
+       M7a: CHUA co so hang giu doi hinh (= cau hinh S0 cua M7b); bo do ghi sai so doi hinh e_F. -->
+  <arg name="tranh_nhau" default="true"/>
+  <arg name="dyn_obs"    default="0"/>
+  <arg name="dyn_seed"   default="-1"/>
+  <arg name="dyn_var_speed" default="false"/>
+  <arg name="dyn_var_dir"   default="false"/>
+  <arg name="out_csv"    default=""/>
+  <arg name="config"     default="GD"/>
+  <arg name="trial"      default="0"/>
+  <arg name="timeout"    default="70.0"/>
+
+  <include file="$(find benchmark_tools)/launch/nhieu_uav.launch">
+    <arg name="x0" value="-17.35"/> <arg name="y0" value="0.00"/>  <arg name="gx0" value="19.00"/> <arg name="gy0" value="-0.85"/>
+    <arg name="x1" value="-19.08"/> <arg name="y1" value="1.00"/>  <arg name="gx1" value="17.27"/> <arg name="gy1" value="0.15"/>
+    <arg name="x2" value="-19.08"/> <arg name="y2" value="-1.00"/> <arg name="gx2" value="17.27"/> <arg name="gy2" value="-1.85"/>
+    <arg name="doi_hinh" value="1.155,0.0;-0.577,1.0;-0.577,-1.0"/>
+    <arg name="tranh_nhau" value="$(arg tranh_nhau)"/>
+    <arg name="dyn_obs" value="$(arg dyn_obs)"/> <arg name="dyn_seed" value="$(arg dyn_seed)"/>
+    <arg name="dyn_var_speed" value="$(arg dyn_var_speed)"/> <arg name="dyn_var_dir" value="$(arg dyn_var_dir)"/>
+    <arg name="out_csv" value="$(arg out_csv)"/> <arg name="config" value="$(arg config)"/>
+    <arg name="trial" value="$(arg trial)"/> <arg name="timeout" value="$(arg timeout)"/>
+  </include>
+</launch>
