@@ -24,6 +24,7 @@
 
 
 #include "plan_env/sdf_map.h"
+#include <sstream>   // [Luan van - M7a] tach danh sach topic hang xom
 
 // #define current_img_ md_.depth_image_[image_cnt_ & 1]
 // #define last_img_ md_.depth_image_[!(image_cnt_ & 1)]
@@ -97,6 +98,8 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
   node_.param("sdf_map/dyn_ct_wjump", mp_.dyn_ct_wjump_, 3.0);
   node_.param("sdf_map/dyn_ct_range", mp_.dyn_ct_range_, -1.0);    // [CD2 25/11 A] <= 0 = moi vat can (nhu ban dau)
   node_.param("sdf_map/dyn_ct_global", mp_.dyn_ct_global_, true);  // [CD2 25/11 A] true = nhu ban dau
+  node_.param("sdf_map/nb_radius", mp_.nb_radius_, 0.267);         // [Luan van - M7a] nua be rong mo hinh UAV
+  node_.param("sdf_map/nb_half_h", mp_.nb_half_h_, 0.267);         // [Luan van - M7a]
   if (mp_.dyn_ct_)
     ROS_WARN("[CD2 re tiep] them nhanh du doan RE TIEP: vat can re >= %.2f rad/s giu toc do re (tran dyn_unc_acc / toc do), "
              "toi da %.0f do; doi huong > %.1f rad/s = bat lai; chi vat can cach UAV <= %.1f m (<= 0: moi vat can); "
@@ -196,6 +199,17 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
       node_.subscribe<sensor_msgs::PointCloud2>("/sdf_map/cloud", 10, &SDFMap::cloudCallback, this);
   if (mp_.dyn_sweep_T_ >= 0.0 || mp_.dyn_pred_T_ > 0.0)   // [CD2] P2 / P3
     dyn_obj_sub_ = node_.subscribe("/dynamic/obj", 50, &SDFMap::dynObjCallback, this);
+  /* [Luan van - M7a] UAV hang xom. sdf_map/neighbors = cac topic nav_msgs/Path cach nhau boi dau cach
+     (vd "/uav1/swarm/traj /uav2/swarm/traj"). Rong (mac dinh) = he mot UAV: khong tao subscriber nao. */
+  std::string nb_list;
+  node_.param("sdf_map/neighbors", nb_list, std::string(""));
+  std::istringstream nb_ss(nb_list);
+  for (std::string tp; nb_ss >> tp;) {
+    const int k = (int)nb_subs_.size();
+    nb_traj_.push_back(nav_msgs::PathConstPtr());
+    nb_subs_.push_back(node_.subscribe<nav_msgs::Path>(tp, 5, boost::bind(&SDFMap::neighborCallback, this, _1, k)));
+    ROS_WARN("[M7a] UAV hang xom %d: %s (tru r = %.3f m, nua cao %.3f m)", k, tp.c_str(), mp_.nb_radius_, mp_.nb_half_h_);
+  }
   indep_odom_sub_ =
       node_.subscribe<nav_msgs::Odometry>("/sdf_map/odom", 10, &SDFMap::odomCallback, this);
 
@@ -950,7 +964,8 @@ bool SDFMap::footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c) {
 void SDFMap::updateDynPred() {
   dyn_pred_.clear();
   dyn_pred_n_ct_ = 0;   // [CD2 25/11 A]
-  if (mp_.dyn_pred_T_ <= 0.0 || dyn_objs_.empty()) return;
+  if (mp_.dyn_pred_T_ <= 0.0) return;
+  if (dyn_objs_.empty()) { addNeighborPred(ros::Time::now().toSec()); return; }   // [Luan van - M7a] khong co hang xom = nhu cu
   const double tnow = ros::Time::now().toSec(), dt = 0.05;
   struct St {
     const DynObjState* o;
@@ -1120,6 +1135,44 @@ void SDFMap::updateDynPred() {
                         n_re, n_them, (int)dyn_pred_.size(), dyn_pred_n_ct_);   // [CD2 25/11 A]
     }
   }
+  addNeighborPred(tnow);   // [Luan van - M7a] sau cac muc re tiep; khong co hang xom thi khong lam gi
+}
+
+void SDFMap::neighborCallback(const nav_msgs::PathConstPtr& msg, int k) {   // [Luan van - M7a]
+  if (k >= 0 && k < (int)nb_traj_.size() && !msg->poses.empty()) nb_traj_[k] = msg;
+}
+
+/* [Luan van - M7a] Moi UAV hang xom thanh mot muc du doan: tru ban kinh nb_radius_, nua cao nb_half_h_, vi tri lay
+   dung theo quy dao no da phat (noi suy tuyen tinh giua cac mau; truoc mau dau / sau mau cuoi giu diem dau / cuoi:
+   het quy dao thi hang xom treo tai diem cuoi). Khong vung bat dinh, khong phan xa o tuong / bien, khong dung nhau
+   (nb = true). Gia dinh phi tap trung: quy dao hang xom coi la co dinh trong lan lap ke hoach nay. Them SAU cac muc
+   re tiep nen A* duong toan cuc bo qua hang xom khi dyn_ct_global = false (cau hinh GD). */
+void SDFMap::addNeighborPred(double tnow) {
+  const double dt = 0.05;
+  const int    n  = (int)std::ceil(mp_.dyn_pred_T_ / dt);
+  for (size_t k = 0; k < nb_traj_.size(); ++k) {
+    if (!nb_traj_[k]) continue;
+    const auto& ps = nb_traj_[k]->poses;
+    DynPred p;
+    p.t0 = tnow; p.dt = dt; p.type = 3; p.nb = true; p.id = 1000 + (int)k;
+    p.half = Eigen::Vector3d(mp_.nb_radius_, mp_.nb_radius_, mp_.nb_half_h_);
+    size_t j = 0;
+    for (int s = 0; s <= n; ++s) {
+      const double t = tnow + s * dt;
+      while (j + 1 < ps.size() && ps[j + 1].header.stamp.toSec() <= t) ++j;
+      const auto& a = ps[j].pose.position;
+      Eigen::Vector3d c(a.x, a.y, a.z);
+      const double ta = ps[j].header.stamp.toSec();
+      if (j + 1 < ps.size() && ta < t) {
+        const auto&  b  = ps[j + 1].pose.position;
+        const double tb = ps[j + 1].header.stamp.toSec();
+        if (tb > ta) c += (t - ta) / (tb - ta) * (Eigen::Vector3d(b.x, b.y, b.z) - c);
+      }
+      p.c.push_back(c);
+    }
+    p.v0 = (p.c[1] - p.c[0]) / dt;
+    dyn_pred_.push_back(p);
+  }
 }
 
 bool SDFMap::dynPredAt(int i, double t_abs, Eigen::Vector3d& c, Eigen::Vector3d& half, int& type) const {
@@ -1142,6 +1195,7 @@ bool SDFMap::dynPredAt(int i, double t_abs, Eigen::Vector3d& c, Eigen::Vector3d&
 bool SDFMap::dynPredUnc(int i, double t_abs, Eigen::Vector3d& u, double& e) const {
   if (mp_.dyn_unc_acc_ <= 0.0 || mp_.dyn_unc_max_ <= 0.0) return false;
   if (i < 0 || i >= (int)dyn_pred_.size()) return false;
+  if (dyn_pred_[i].nb) return false;   // [Luan van - M7a] UAV hang xom: quy dao biet truoc, khong vung bat dinh
   const DynPred& p   = dyn_pred_[i];
   const double   tau = t_abs - p.t0;
   if (tau <= 0.0) return false;

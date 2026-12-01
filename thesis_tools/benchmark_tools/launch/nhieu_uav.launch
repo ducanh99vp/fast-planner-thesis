@@ -1,0 +1,133 @@
+<launch>
+  <!-- [Luan van - M7a] Ba UAV tren ban do OUT (rung 40 x 20 m, 60 cot cao 3 m, 10 vanh tron), cung ban do va
+       vat can dong voi CD2. Ban do (random_forest) va vat can dong (obj_generator) chay MOT ban o goc, dung chung;
+       moi UAV la mot nhom uavN goi uav_mot.xml (planner GD + mo phong + cam bien rieng).
+       Diem xuat phat / dich mac dinh nam trong vung trong san cua ban do OUT (cach vat can tinh >= 0,9 m),
+       nen ban do giu nguyen nhu CD2 (random_forest van don trong quanh (-19; 0)).
+       Dich gui rieng cho tung UAV qua /uavN/waypoint_generator/waypoints (nav_msgs/Path). -->
+
+  <!-- ban do OUT -->
+  <arg name="map_seed"   default="20260908"/>
+  <arg name="map_size_x" default="40.0"/>
+  <arg name="map_size_y" default="20.0"/>
+  <arg name="map_size_z" default="5.0"/>
+  <arg name="p_num"      default="60"/>
+  <arg name="c_num"      default="10"/>
+  <arg name="p_hmin"     default="3.0"/>
+
+  <!-- vat can dong (mac dinh = kich ban van toc deu ngoai troi cua CD2) -->
+  <arg name="dyn_obs"       default="1"/>
+  <arg name="dyn_num"       default="24"/>
+  <arg name="dyn_vel"       default="0.8"/>
+  <arg name="dyn_xy_x"      default="14.0"/>
+  <arg name="dyn_xy_y"      default="9.5"/>
+  <arg name="dyn_seed"      default="-1"/>
+  <arg name="dyn_var_speed" default="false"/>
+  <arg name="dyn_var_dir"   default="false"/>
+
+  <!-- [M7a buoc 3-4] true = moi UAV dua quy dao hai UAV kia vao bo du doan P3 (tranh nhau); false = nhu buoc 2 -->
+  <arg name="tranh_nhau" default="true"/>
+  <arg name="nb0" value="$(eval '/uav1/swarm/traj /uav2/swarm/traj' if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
+  <arg name="nb1" value="$(eval '/uav0/swarm/traj /uav2/swarm/traj' if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
+  <arg name="nb2" value="$(eval '/uav0/swarm/traj /uav1/swarm/traj' if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
+
+  <!-- diem xuat phat cua 3 UAV -->
+  <arg name="x0" default="-19.0"/> <arg name="y0" default="-3.5"/>
+  <arg name="x1" default="-19.0"/> <arg name="y1" default="0.0"/>
+  <arg name="x2" default="-19.0"/> <arg name="y2" default="3.0"/>
+
+  <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
+  <node pkg="map_generator" name="random_forest" type="random_forest" output="screen">
+    <remap from="~odometry" to="/uav1/state_ukf/odom"/>
+    <param name="init_state_x"   value="-19.0"/>
+    <param name="init_state_y"   value="0.0"/>
+    <param name="map/x_size"     value="$(arg map_size_x)"/>
+    <param name="map/y_size"     value="$(arg map_size_y)"/>
+    <param name="map/z_size"     value="$(arg map_size_z)"/>
+    <param name="map/resolution" value="0.1"/>
+    <param name="ObstacleShape/seed"      value="$(arg map_seed)"/>
+    <param name="map/obs_num"             value="$(arg p_num)"/>
+    <param name="ObstacleShape/lower_rad" value="0.5"/>
+    <param name="ObstacleShape/upper_rad" value="0.7"/>
+    <param name="ObstacleShape/lower_hei" value="$(arg p_hmin)"/>
+    <param name="ObstacleShape/upper_hei" value="3.0"/>
+    <param name="map/circle_num"          value="$(arg c_num)"/>
+    <param name="ObstacleShape/radius_l"  value="0.7"/>
+    <param name="ObstacleShape/radius_h"  value="0.5"/>
+    <param name="ObstacleShape/z_l"       value="0.7"/>
+    <param name="ObstacleShape/z_h"       value="0.8"/>
+    <param name="ObstacleShape/theta"     value="0.5"/>
+    <param name="sensing/radius" value="5.0"/>
+    <param name="sensing/rate"   value="10.0"/>
+  </node>
+
+  <!-- 2. Vat can dong dung chung: phat /dynamic/obj, moi UAV deu nghe. Bat dau chuyen dong khi uav0 nhan dich. -->
+  <node pkg="plan_env" name="obj_generator" type="obj_generator" output="screen" if="$(arg dyn_obs)">
+    <remap from="/waypoint_generator/waypoints" to="/uav0/waypoint_generator/waypoints"/>
+    <param name="obj_generator/obj_num"   value="$(arg dyn_num)"/>
+    <param name="obj_generator/vel"       value="$(arg dyn_vel)"/>
+    <param name="obj_generator/xy_x"      value="$(arg dyn_xy_x)"/>
+    <param name="obj_generator/xy_y"      value="$(arg dyn_xy_y)"/>
+    <param name="obj_generator/xy_size"   value="$(arg dyn_xy_x)"/>
+    <param name="obj_generator/h_size"    value="4.0"/>
+    <param name="obj_generator/axis_only" value="true" type="bool"/>
+    <param name="obj_generator/interval"  value="1000000.0" type="double"/>
+    <param name="obj_generator/cyl_d"     value="0.5"/>
+    <param name="obj_generator/cyl_h"     value="1.8"/>
+    <param name="obj_generator/box_x"     value="0.6"/>
+    <param name="obj_generator/box_y"     value="0.6"/>
+    <param name="obj_generator/box_h"     value="3.0"/>
+    <param name="obj_generator/bounce_static" value="true" type="bool"/>
+    <param name="obj_generator/map_res"       value="0.1"/>
+    <param name="obj_generator/unstick"       value="2.5"/>
+    <param name="obj_generator/z_margin"      value="0.0" type="double"/>
+    <param name="obj_generator/spawn_boxes"   value="" type="str"/>
+    <param name="obj_generator/seed"          value="$(arg dyn_seed)" type="int"/>
+    <param name="obj_generator/start_on_goal" value="true" type="bool"/>
+    <param name="obj_generator/var_speed" value="$(arg dyn_var_speed)" type="bool"/>
+    <param name="obj_generator/spd_min"   value="0.3" type="double"/>
+    <param name="obj_generator/spd_max"   value="1.3" type="double"/>
+    <param name="obj_generator/spd_tmin"  value="1.0" type="double"/>
+    <param name="obj_generator/spd_tmax"  value="3.0" type="double"/>
+    <param name="obj_generator/spd_acc"   value="1.0" type="double"/>
+    <param name="obj_generator/var_dir"   value="$(arg dyn_var_dir)" type="bool"/>
+    <param name="obj_generator/dir_tmin"  value="1.0" type="double"/>
+    <param name="obj_generator/dir_tmax"  value="3.0" type="double"/>
+    <param name="obj_generator/dir_acc"   value="1.0" type="double"/>
+    <param name="obj_generator/yaw_dot"   value="0.0"/>
+    <param name="obj_generator/acc_r1"    value="0.0"/>
+    <param name="obj_generator/acc_r2"    value="0.0"/>
+    <param name="obj_generator/acc_z"     value="0.0"/>
+    <param name="obj_generator/scale1"    value="0.5"/>
+    <param name="obj_generator/scale2"    value="0.8"/>
+  </node>
+
+  <!-- 3. Ba UAV: xanh duong, do, xanh la -->
+  <group ns="uav0">
+    <include file="$(find benchmark_tools)/launch/uav_mot.xml">
+      <arg name="init_x" value="$(arg x0)"/> <arg name="init_y" value="$(arg y0)"/>
+      <arg name="color_r" value="0.0"/> <arg name="color_g" value="0.0"/> <arg name="color_b" value="1.0"/>
+      <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
+      <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
+      <arg name="neighbors" value="$(arg nb0)"/>
+    </include>
+  </group>
+  <group ns="uav1">
+    <include file="$(find benchmark_tools)/launch/uav_mot.xml">
+      <arg name="init_x" value="$(arg x1)"/> <arg name="init_y" value="$(arg y1)"/>
+      <arg name="color_r" value="1.0"/> <arg name="color_g" value="0.0"/> <arg name="color_b" value="0.0"/>
+      <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
+      <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
+      <arg name="neighbors" value="$(arg nb1)"/>
+    </include>
+  </group>
+  <group ns="uav2">
+    <include file="$(find benchmark_tools)/launch/uav_mot.xml">
+      <arg name="init_x" value="$(arg x2)"/> <arg name="init_y" value="$(arg y2)"/>
+      <arg name="color_r" value="0.0"/> <arg name="color_g" value="0.8"/> <arg name="color_b" value="0.0"/>
+      <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
+      <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
+      <arg name="neighbors" value="$(arg nb2)"/>
+    </include>
+  </group>
+</launch>

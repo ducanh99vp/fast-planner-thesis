@@ -33,6 +33,7 @@
 #include <iostream>
 #include <random>
 #include <nav_msgs/Odometry.h>
+#include <nav_msgs/Path.h>   // [Luan van - M7a] quy dao UAV hang xom
 #include <queue>
 #include <ros/ros.h>
 #include <tuple>
@@ -123,6 +124,7 @@ struct MappingParameters {
   double dyn_ct_wjump_;          // [CD2 25/11] huong doi nhanh hon muc nay (rad/s) = bat lai, khong phai re
   double dyn_ct_range_;          // [CD2 25/11 A] chi vat can cach UAV (ngang) <= muc nay moi co nhanh re tiep (m); <= 0 = moi vat can
   bool dyn_ct_global_;           // [CD2 25/11 A] false = A* duong toan cuc bo qua cac muc re tiep
+  double nb_radius_, nb_half_h_; // [Luan van - M7a] UAV hang xom = tru ban kinh nb_radius_, nua chieu cao nb_half_h_ (m)
   bool keep_memory_;             // [CD1] ban do co tri nho: khong xoa vat can tinh da thay
   bool show_esdf_time_, show_occ_time_;
 
@@ -347,10 +349,17 @@ private:
     int type;
     int id = -1;                                   // [CD2 13/11] ma vat can
     Eigen::Vector3d v0 = Eigen::Vector3d::Zero();  // [CD2 13/11] van toc dung de du doan
+    bool nb = false;                               // [Luan van - M7a] muc la UAV hang xom: quy dao biet truoc, khong vung bat dinh
   };
   std::vector<DynPred> dyn_pred_;
   int dyn_pred_n_ct_ = 0;   // [CD2 25/11 A] so muc TRUOC cac muc re tiep (muc chinh + nhanh phu)
   void updateDynPred();                                                // [CD2 P3]
+  /* [Luan van - M7a] UAV hang xom: quy dao lay mau (nav_msgs/Path, moi pose mang thoi diem tuyet doi), mot topic moi
+     hang xom, danh sach lay tu tham so sdf_map/neighbors (rong = he mot UAV). */
+  std::vector<ros::Subscriber> nb_subs_;
+  std::vector<nav_msgs::PathConstPtr> nb_traj_;
+  void neighborCallback(const nav_msgs::PathConstPtr& msg, int k);
+  void addNeighborPred(double tnow);
   bool footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c);   // [CD2 25/10] than vat can cham vat can tinh
   ros::Publisher map_pub_, esdf_pub_, map_inf_pub_, update_range_pub_;
   ros::Publisher memory_pub_;   // [CD1] toan bo vat can tinh da nho (/sdf_map/memory)
