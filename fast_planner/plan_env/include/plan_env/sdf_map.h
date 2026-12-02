@@ -223,6 +223,10 @@ public:
   /* [CD2 25/11 A] cho_toan_cuc = true: lop goi la A* duong toan cuc; neu dyn_ct_global_ = false thi bo cac muc re tiep */
   double dynPredMinDist(const Eigen::Vector3d& p, double t_abs, bool cho_toan_cuc = false) const;
   bool   dynPredUnc(int i, double t_abs, Eigen::Vector3d& u, double& e) const;   // [CD2 13/11 huong 1]
+  /* [Luan van - M7b] vi tri du doan cua UAV hang xom thu k (thu tu trong sdf_map/neighbors) tai t_abs; false = chua co */
+  bool   neighborAt(int k, double t_abs, Eigen::Vector3d& c) const;
+  /* [Luan van - M7b S2] nhu dynPredMinDist nhung BO cac UAV hang xom (chi vat can dong that) */
+  double dynPredMinDistObs(const Eigen::Vector3d& p, double t_abs) const;
   /* [CD2 13/11] so vat can dang du doan; ma + van toc (xy) ma ban du doan hien tai dung cho vat can thu i */
   bool dynPredVel(int i, int& id, Eigen::Vector3d& v) const {
     if (i < 0 || i >= (int)dyn_pred_.size()) return false;

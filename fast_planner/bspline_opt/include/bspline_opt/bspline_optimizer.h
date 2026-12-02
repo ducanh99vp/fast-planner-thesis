@@ -139,6 +139,27 @@ private:
   double dyn_start_t_ = 0.0, dyn_scale_ = 1.0;
   double dist_scale_ = 1.0;   // [CD2 26/11] he so nhan lambda2 (khoang cach tinh)
   void calcDynCost(const vector<Eigen::Vector3d>& q, double& cost, vector<Eigen::Vector3d>& gradient);
+  /* [Luan van - M7b] f_F GIU DOI HINH: lay mau doc duong cong nhu f_d (moi dyn_sample_dt_ toi t_dyn_max_), phat
+     w_samp * ||(p_i(t) - p_j(t))_xy - (delta_i - delta_j)||^2 voi moi UAV hang xom j (vi tri lay tu quy dao no da
+     phat, SDFMap::neighborAt). delta = do lech vi tri trong doi hinh so voi trong tam. Trong so lambda_form_
+     (0 = tat = S0; > 0 co dinh = S1). Chi tinh trong lan toi uu co DYNAMIC (cung moc thoi gian dyn_start_t_). */
+  double lambda_form_ = 0.0;
+  Eigen::Vector2d form_self_ = Eigen::Vector2d::Zero();
+  std::vector<Eigen::Vector2d> form_nb_;   // cung thu tu voi sdf_map/neighbors
+  bool form_grad_check_ = false;           // kiem gradient bang sai phan so (vai lan dau)
+  int  form_check_n_ = 0;
+  vector<Eigen::Vector3d> g_form_;
+  void calcFormationCost(const vector<Eigen::Vector3d>& q, double& cost, vector<Eigen::Vector3d>& gradient);
+  void checkFormationGrad();
+  /* [Luan van - M7b S2] TRONG SO THICH NGHI: w = sigma(min(d_i, d_j)), d = khoang cach toi vat can gan nhat (TINH: ESDF;
+     DONG: du doan P3, bo hang xom) tai vi tri cua UAV nay va cua hang xom o tung thoi diem mau. sigma: smoothstep tu 0
+     (d <= form_d_lo_) toi 1 (d >= form_d_hi_). Tinh MOT LAN tu quy dao ban dau truoc moi luot toi uu va giu co dinh
+     trong luot do (gradient khong co so hang dw/dp - cung gia dinh voi quy dao hang xom co dinh). form_adapt_ = false
+     (S1): moi trong so = 1. */
+  bool   form_adapt_ = false;
+  double form_d_lo_ = 0.4, form_d_hi_ = 1.2;
+  std::vector<std::vector<double>> w_form_;   // [mau][hang xom]
+  void computeFormationWeights();
 
   int                 variable_num_;   // optimization variables
   int                 iter_num_;       // iteration of the solver

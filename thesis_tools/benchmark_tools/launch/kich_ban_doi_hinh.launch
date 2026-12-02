@@ -17,12 +17,23 @@
   <arg name="config"     default="GD"/>
   <arg name="trial"      default="0"/>
   <arg name="timeout"    default="70.0"/>
+  <!-- [M7b] so hang giu doi hinh: 0 = S0 (tat); > 0 trong so co dinh = S1 -->
+  <arg name="lambda_form" default="0.0"/>
+  <arg name="form_grad_check" default="false"/>
+  <!-- [M7b S2] form_adapt true = trong so thich nghi theo khoang cach vat can tinh + dong (d_lo -> 0, d_hi -> 1) -->
+  <arg name="form_adapt" default="false"/> <arg name="form_d_lo" default="0.4"/> <arg name="form_d_hi" default="1.2"/>
 
   <include file="$(find benchmark_tools)/launch/nhieu_uav.launch">
     <arg name="x0" value="-17.35"/> <arg name="y0" value="0.00"/>  <arg name="gx0" value="19.00"/> <arg name="gy0" value="-0.85"/>
     <arg name="x1" value="-19.08"/> <arg name="y1" value="1.00"/>  <arg name="gx1" value="17.27"/> <arg name="gy1" value="0.15"/>
     <arg name="x2" value="-19.08"/> <arg name="y2" value="-1.00"/> <arg name="gx2" value="17.27"/> <arg name="gy2" value="-1.85"/>
     <arg name="doi_hinh" value="1.155,0.0;-0.577,1.0;-0.577,-1.0"/>
+    <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
+    <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+    <!-- vi tri tung UAV va hai hang xom (thu tu hang xom: uav0 <- uav1, uav2; uav1 <- uav0, uav2; uav2 <- uav0, uav1) -->
+    <arg name="fs0" value="1.155,0.0"/>   <arg name="fn0" value="-0.577,1.0;-0.577,-1.0"/>
+    <arg name="fs1" value="-0.577,1.0"/>  <arg name="fn1" value="1.155,0.0;-0.577,-1.0"/>
+    <arg name="fs2" value="-0.577,-1.0"/> <arg name="fn2" value="1.155,0.0;-0.577,1.0"/>
     <arg name="tranh_nhau" value="$(arg tranh_nhau)"/>
     <arg name="dyn_obs" value="$(arg dyn_obs)"/> <arg name="dyn_seed" value="$(arg dyn_seed)"/>
     <arg name="dyn_var_speed" value="$(arg dyn_var_speed)"/> <arg name="dyn_var_dir" value="$(arg dyn_var_dir)"/>

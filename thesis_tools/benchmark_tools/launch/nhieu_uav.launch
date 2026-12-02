@@ -49,6 +49,13 @@
   <arg name="timeout" default="70.0"/>
   <!-- [M7a doi hinh] do lech vi tri tung UAV so voi trong tam doi hinh "dx0,dy0;dx1,dy1;dx2,dy2" (rong = khong do e_F) -->
   <arg name="doi_hinh" default=""/>
+  <!-- [M7b] giu doi hinh: lambda_form 0 = S0; fs<i> = vi tri UAV i trong doi hinh, fn<i> = vi tri hai hang xom theo thu tu nb<i> -->
+  <arg name="lambda_form" default="0.0"/>
+  <arg name="form_grad_check" default="false"/>
+  <arg name="form_adapt" default="false"/> <arg name="form_d_lo" default="0.4"/> <arg name="form_d_hi" default="1.2"/>   <!-- [M7b S2] -->
+  <arg name="fs0" default=""/> <arg name="fn0" default=""/>
+  <arg name="fs1" default=""/> <arg name="fn1" default=""/>
+  <arg name="fs2" default=""/> <arg name="fn2" default=""/>
 
   <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
   <node pkg="map_generator" name="random_forest" type="random_forest" output="screen">
@@ -125,6 +132,9 @@
       <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
       <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
       <arg name="neighbors" value="$(arg nb0)"/>
+      <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
+      <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+      <arg name="form_self" value="$(arg fs0)"/> <arg name="form_nb" value="$(arg fn0)"/>
     </include>
   </group>
   <group ns="uav1">
@@ -134,6 +144,9 @@
       <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
       <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
       <arg name="neighbors" value="$(arg nb1)"/>
+      <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
+      <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+      <arg name="form_self" value="$(arg fs1)"/> <arg name="form_nb" value="$(arg fn1)"/>
     </include>
   </group>
   <group ns="uav2">
@@ -143,6 +156,9 @@
       <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
       <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
       <arg name="neighbors" value="$(arg nb2)"/>
+      <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
+      <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+      <arg name="form_self" value="$(arg fs2)"/> <arg name="form_nb" value="$(arg fn2)"/>
     </include>
   </group>
 

@@ -1138,6 +1138,23 @@ void SDFMap::updateDynPred() {
   addNeighborPred(tnow);   // [Luan van - M7a] sau cac muc re tiep; khong co hang xom thi khong lam gi
 }
 
+double SDFMap::dynPredMinDistObs(const Eigen::Vector3d& p, double t_abs) const {   // [Luan van - M7b S2]
+  double dmin = 1e9;
+  for (int i = 0; i < (int)dyn_pred_.size(); ++i)
+    if (!dyn_pred_[i].nb) dmin = std::min(dmin, dynPredDist(i, p, t_abs));
+  return dmin;
+}
+
+bool SDFMap::neighborAt(int k, double t_abs, Eigen::Vector3d& c) const {   // [Luan van - M7b]
+  for (int i = 0; i < (int)dyn_pred_.size(); ++i)
+    if (dyn_pred_[i].nb && dyn_pred_[i].id == 1000 + k) {
+      Eigen::Vector3d half;
+      int type;
+      return dynPredAt(i, t_abs, c, half, type);
+    }
+  return false;
+}
+
 void SDFMap::neighborCallback(const nav_msgs::PathConstPtr& msg, int k) {   // [Luan van - M7a]
   if (k >= 0 && k < (int)nb_traj_.size() && !msg->poses.empty()) nb_traj_[k] = msg;
 }

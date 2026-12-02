@@ -24,6 +24,7 @@
 
 
 #include "bspline_opt/bspline_optimizer.h"
+#include <sstream>   // [Luan van - M7b] tach chuoi do lech doi hinh
 #include <nlopt.hpp>
 // using namespace std;
 
@@ -75,6 +76,31 @@ void BsplineOptimizer::setParam(ros::NodeHandle& nh) {
   nh.param("optimization/algorithm1", algorithm1_, -1);
   nh.param("optimization/algorithm2", algorithm2_, -1);
   nh.param("optimization/order", order_, -1);
+
+  /* [Luan van - M7b] giu doi hinh. form_self = "dx,dy" (vi tri cua UAV nay trong doi hinh so voi trong tam),
+     form_nb = "dx,dy;dx,dy;..." cua cac hang xom, CUNG THU TU voi sdf_map/neighbors. lambda_form <= 0 = tat. */
+  nh.param("optimization/lambda_form", lambda_form_, 0.0);
+  nh.param("optimization/form_grad_check", form_grad_check_, false);
+  nh.param("optimization/form_adapt", form_adapt_, false);    // [Luan van - M7b S2]
+  nh.param("optimization/form_d_lo", form_d_lo_, 0.4);
+  nh.param("optimization/form_d_hi", form_d_hi_, 1.2);
+  if (lambda_form_ > 0.0 && form_adapt_)
+    ROS_WARN("[M7b doi hinh] S2 trong so thich nghi: sigma tu 0 (d <= %.2f m) toi 1 (d >= %.2f m), d = min(tinh, dong)",
+             form_d_lo_, form_d_hi_);
+  {
+    std::string s_self, s_nb;
+    nh.param("optimization/form_self", s_self, std::string(""));
+    nh.param("optimization/form_nb", s_nb, std::string(""));
+    double x, y;
+    if (sscanf(s_self.c_str(), "%lf,%lf", &x, &y) == 2) form_self_ = Eigen::Vector2d(x, y);
+    std::stringstream ss(s_nb);
+    std::string item;
+    while (std::getline(ss, item, ';'))
+      if (sscanf(item.c_str(), "%lf,%lf", &x, &y) == 2) form_nb_.push_back(Eigen::Vector2d(x, y));
+    if (lambda_form_ > 0.0)
+      ROS_WARN("[M7b doi hinh] lambda_form = %.3f, vi tri (%.3f, %.3f), %lu hang xom", lambda_form_, form_self_(0),
+               form_self_(1), (unsigned long)form_nb_.size());
+  }
 }
 
 void BsplineOptimizer::setEnvironment(const EDTEnvironment::Ptr& env) {
@@ -138,6 +164,9 @@ void BsplineOptimizer::optimize() {
   g_smoothness_.resize(pt_num);
   g_distance_.resize(pt_num);
   g_dyn_.resize(pt_num);   // [CD2 P3]
+  g_form_.resize(pt_num);  // [Luan van - M7b]
+  w_form_.clear();         // [Luan van - M7b S2] trong so tinh lai cho luot toi uu nay
+  if ((cost_function_ & DYNAMIC) && lambda_form_ > 0.0 && form_adapt_ && !form_nb_.empty()) computeFormationWeights();
   g_feasibility_.resize(pt_num);
   g_endpoint_.resize(pt_num);
   g_waypoints_.resize(pt_num);
@@ -264,6 +293,118 @@ void BsplineOptimizer::calcDynCost(const vector<Eigen::Vector3d>& q, double& cos
       }
     }
   }
+}
+
+/* [Luan van - M7b] f_F: cung luoi lay mau va co so B-spline voi calcDynCost. Sai so cap e = (p - p_j)_xy - (delta_i -
+   delta_j) chi theo mat phang ngang (doi hinh phang); dao ham theo p = 2 w_samp e (thanh phan z = 0), phan ve 4 diem
+   dieu khien theo b[m]. Hang xom chua co quy dao -> bo qua. Quy dao hang xom coi la co dinh (gia dinh phi tap trung). */
+void BsplineOptimizer::calcFormationCost(const vector<Eigen::Vector3d>& q, double& cost,
+                                         vector<Eigen::Vector3d>& gradient) {
+  cost = 0.0;
+  for (auto& g : gradient) g.setZero();
+  if (form_nb_.empty() || dyn_sample_dt_ <= 0.0) return;
+  const SDFMap::Ptr& mp = edt_environment_->sdf_map_;
+  const double w_samp = dyn_sample_dt_ / bspline_interval_;
+  const double t_cap  = std::min(t_dyn_max_, double(int(q.size()) - 4) * bspline_interval_);
+  if (t_cap < 0.0) return;
+  const int n_samp = int(std::floor(t_cap / dyn_sample_dt_)) + 1;
+  for (int si = 0; si < n_samp; ++si) {
+    const double t = double(si) * dyn_sample_dt_;
+    const double s = t / bspline_interval_;
+    const int    a = int(std::floor(s));
+    const double u = s - double(a);
+    if (a < 0 || a + 3 >= int(q.size())) continue;
+    const double u2 = u * u, u3 = u2 * u;
+    double b[4];
+    b[0] = (1.0 - 3.0 * u + 3.0 * u2 - u3) / 6.0;
+    b[1] = (4.0 - 6.0 * u2 + 3.0 * u3) / 6.0;
+    b[2] = (1.0 + 3.0 * u + 3.0 * u2 - 3.0 * u3) / 6.0;
+    b[3] = u3 / 6.0;
+    const Eigen::Vector3d p = b[0] * q[a] + b[1] * q[a + 1] + b[2] * q[a + 2] + b[3] * q[a + 3];
+    for (size_t k = 0; k < form_nb_.size(); ++k) {
+      Eigen::Vector3d pj;
+      if (!mp->neighborAt((int)k, dyn_start_t_ + t, pj)) continue;
+      const Eigen::Vector2d e = (p - pj).head<2>() - (form_self_ - form_nb_[k]);
+      // [Luan van - M7b S2] trong so thich nghi (co dinh trong luot toi uu); S1 / chua tinh: 1
+      const double wk = (si < (int)w_form_.size() && k < w_form_[si].size()) ? w_form_[si][k] : 1.0;
+      cost += wk * w_samp * e.squaredNorm();
+      const Eigen::Vector3d g(2.0 * wk * w_samp * e(0), 2.0 * wk * w_samp * e(1), 0.0);
+      for (int m = 0; m < 4; ++m) gradient[a + m] += b[m] * g;
+    }
+  }
+}
+
+/* [Luan van - M7b S2] Trong so thich nghi cho tung (thoi diem mau, hang xom), tinh tu QUY DAO BAN DAU (control_points_
+   truoc khi toi uu): d = min(ESDF tinh, khoang cach toi vat can dong du doan - bo hang xom) tai vi tri UAV nay VA tai vi
+   tri hang xom; w = smoothstep((min(d_i, d_j) - d_lo) / (d_hi - d_lo)). Cung luoi mau voi calcFormationCost. */
+void BsplineOptimizer::computeFormationWeights() {
+  const SDFMap::Ptr& mp = edt_environment_->sdf_map_;
+  const int n = control_points_.rows();
+  if (n < 4 || dyn_sample_dt_ <= 0.0) return;
+  const double t_cap = std::min(t_dyn_max_, double(n - 4) * bspline_interval_);
+  if (t_cap < 0.0) return;
+  const int n_samp = int(std::floor(t_cap / dyn_sample_dt_)) + 1;
+  auto khoangCach = [&](const Eigen::Vector3d& x, double t_abs) {
+    double d;
+    Eigen::Vector3d g;
+    edt_environment_->evaluateEDTWithGrad(x, -1.0, d, g);
+    return std::min(d, mp->dynPredMinDistObs(x, t_abs));
+  };
+  auto sigma = [&](double d) {
+    const double s = std::max(0.0, std::min(1.0, (d - form_d_lo_) / std::max(1e-6, form_d_hi_ - form_d_lo_)));
+    return s * s * (3.0 - 2.0 * s);
+  };
+  w_form_.assign(n_samp, std::vector<double>(form_nb_.size(), 1.0));
+  double tong = 0.0;
+  int dem = 0;
+  for (int si = 0; si < n_samp; ++si) {
+    const double t = double(si) * dyn_sample_dt_;
+    const double s = t / bspline_interval_;
+    const int    a = int(std::floor(s));
+    const double u = s - double(a);
+    if (a < 0 || a + 3 >= n) continue;
+    const double u2 = u * u, u3 = u2 * u;
+    const double b0 = (1.0 - 3.0 * u + 3.0 * u2 - u3) / 6.0, b1 = (4.0 - 6.0 * u2 + 3.0 * u3) / 6.0;
+    const double b2 = (1.0 + 3.0 * u + 3.0 * u2 - 3.0 * u3) / 6.0, b3 = u3 / 6.0;
+    Eigen::Vector3d p = Eigen::Vector3d::Zero();
+    for (int j = 0; j < std::min(3, (int)control_points_.cols()); ++j)
+      p(j) = b0 * control_points_(a, j) + b1 * control_points_(a + 1, j) + b2 * control_points_(a + 2, j) + b3 * control_points_(a + 3, j);
+    const double di = khoangCach(p, dyn_start_t_ + t);
+    for (size_t k = 0; k < form_nb_.size(); ++k) {
+      Eigen::Vector3d pj;
+      double dj = 1e9;
+      if (mp->neighborAt((int)k, dyn_start_t_ + t, pj)) dj = khoangCach(pj, dyn_start_t_ + t);
+      w_form_[si][k] = sigma(std::min(di, dj));
+      tong += w_form_[si][k];
+      ++dem;
+    }
+  }
+  ROS_INFO_THROTTLE(1.0, "[M7b S2] trong so doi hinh trung binh %.2f (%d mau)", dem ? tong / dem : 1.0, dem);
+}
+
+/* [Luan van - M7b] Kiem gradient f_F bang sai phan trung tam (h = 1e-6) tren cac diem dieu khien dang toi uu; in sai
+   so tuyet doi lon nhat so voi gradient giai tich. Chi chay vai lan dau khi optimization/form_grad_check = true. */
+void BsplineOptimizer::checkFormationGrad() {
+  double f0;
+  calcFormationCost(g_q_, f0, g_form_);
+  if (f0 <= 0.0) return;
+  const vector<Eigen::Vector3d> g_an = g_form_;
+  vector<Eigen::Vector3d> q = g_q_, tmp(g_q_.size());
+  const double h = 1e-6;
+  double err = 0.0, gmax = 0.0;
+  for (int i = order_; i < order_ + variable_num_ / dim_; ++i)
+    for (int j = 0; j < dim_; ++j) {
+      double fp, fm;
+      q[i](j) += h;  calcFormationCost(q, fp, tmp);
+      q[i](j) -= 2 * h; calcFormationCost(q, fm, tmp);
+      q[i](j) += h;
+      err  = std::max(err, std::abs((fp - fm) / (2 * h) - g_an[i](j)));
+      gmax = std::max(gmax, std::abs(g_an[i](j)));
+    }
+  g_form_ = g_an;
+  ++form_check_n_;
+  ROS_WARN("[M7b doi hinh] kiem gradient f_F lan %d: f = %.4f, |g| max = %.4e, sai so tuyet doi max = %.3e", form_check_n_, f0,
+           gmax, err);
 }
 
 void BsplineOptimizer::calcDistanceCost(const vector<Eigen::Vector3d>& q, double& cost,
@@ -489,6 +630,14 @@ void BsplineOptimizer::combineCost(const std::vector<double>& x, std::vector<dou
     f_combine += w * f_dyn;
     for (int i = 0; i < variable_num_ / dim_; i++)
       for (int j = 0; j < dim_; j++) grad[dim_ * i + j] += w * g_dyn_[i + order_](j);
+  }
+  if ((cost_function_ & DYNAMIC) && lambda_form_ > 0.0 && !form_nb_.empty()) {   // [Luan van - M7b] giu doi hinh
+    if (form_grad_check_ && form_check_n_ < 3) checkFormationGrad();
+    double f_form = 0.0;
+    calcFormationCost(g_q_, f_form, g_form_);
+    f_combine += lambda_form_ * f_form;
+    for (int i = 0; i < variable_num_ / dim_; i++)
+      for (int j = 0; j < dim_; j++) grad[dim_ * i + j] += lambda_form_ * g_form_[i + order_](j);
   }
   /*  print cost  */
   // if ((cost_function_ & WAYPOINTS) && iter_num_ % 10 == 0) {

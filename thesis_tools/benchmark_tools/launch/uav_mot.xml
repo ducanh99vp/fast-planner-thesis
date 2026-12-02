@@ -17,6 +17,15 @@
   <arg name="dyn_xy_y"   default="9.5"/>
   <!-- [M7a buoc 3-4] topic quy dao (nav_msgs/Path) cua cac UAV hang xom, cach nhau boi dau cach; rong = khong thay nhau -->
   <arg name="neighbors"  default=""/>
+  <!-- [M7b] giu doi hinh: lambda_form 0 = tat (S0); form_self "dx,dy"; form_nb "dx,dy;..." cung thu tu voi neighbors -->
+  <arg name="lambda_form"     default="0.0"/>
+  <arg name="form_self"       default=""/>
+  <arg name="form_nb"         default=""/>
+  <arg name="form_grad_check" default="false"/>
+  <!-- [M7b S2] trong so thich nghi theo khoang cach vat can (tinh + dong): false = S1 -->
+  <arg name="form_adapt" default="false"/>
+  <arg name="form_d_lo"  default="0.4"/>
+  <arg name="form_d_hi"  default="1.2"/>
 
   <!-- 1. Ten tuyet doi trong fast_planner_node -> ten tuong doi (ap cho moi node khai bao sau trong nhom) -->
   <remap from="/planning/bspline"              to="planning/bspline"/>
@@ -107,6 +116,13 @@
   <!-- [M7a buoc 3-4] Ban do cua UAV nay nghe quy dao hang xom (sdf_map/neighbors, doc trong SDFMap::initMap);
        node chuyen_quy_dao phat quy dao cua chinh UAV nay len swarm/traj cho cac UAV khac. -->
   <param name="fast_planner_node/sdf_map/neighbors" value="$(arg neighbors)"/>
+  <param name="fast_planner_node/optimization/lambda_form"     value="$(arg lambda_form)" type="double"/>   <!-- [M7b] -->
+  <param name="fast_planner_node/optimization/form_self"       value="$(arg form_self)" type="str"/>
+  <param name="fast_planner_node/optimization/form_nb"         value="$(arg form_nb)" type="str"/>
+  <param name="fast_planner_node/optimization/form_grad_check" value="$(arg form_grad_check)" type="bool"/>
+  <param name="fast_planner_node/optimization/form_adapt" value="$(arg form_adapt)" type="bool"/>   <!-- [M7b S2] -->
+  <param name="fast_planner_node/optimization/form_d_lo"  value="$(arg form_d_lo)" type="double"/>
+  <param name="fast_planner_node/optimization/form_d_hi"  value="$(arg form_d_hi)" type="double"/>
   <node pkg="benchmark_tools" type="chuyen_quy_dao.py" name="chuyen_quy_dao" output="screen"/>
 
   <!-- 3. Bo phat lenh va bo nhan dich (nhu kino_replan.launch, topic tuong doi) -->
