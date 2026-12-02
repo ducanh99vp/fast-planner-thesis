@@ -44,6 +44,11 @@
   <!-- [CD2 21/10] TN2 + P2: duong toan cuc / tam nhin bo qua vet quet; dai do cao A* cuc bo (mac dinh tat) -->
   <arg name="guide_ignore_dyn" default="false"/>
   <arg name="guide_zclamp" default="false"/>   <!-- [CD2 25/11] diem xuat phat duong toan cuc ngoai dai z -> kep vao dai -->
+  <!-- [M7 02/12] chong ke hoach phat tre (mac dinh tat = nhu CD2): gioi han A* toan cuc (s) + bo ke hoach lam lenh nhay -->
+  <arg name="guide_max_time" default="-1.0"/>
+  <arg name="late_jump_tol" default="-1.0"/>
+  <arg name="late_vjump_tol" default="0.3"/>
+  <arg name="late_discard_max" default="2"/>
   <arg name="dyn_reflect" default="false"/>   <!-- [CD2 25/10] du doan biet tuong -->
   <arg name="stop_on_fail" default="false"/>  <!-- [CD2 25/10] phanh dung khi that bai + quy dao cu sap cham -->
   <!-- [CD2 P3] vat can dong THEO THOI GIAN (A* + f_d + phep kiem 20 Hz); mac dinh tat -->
@@ -246,6 +251,10 @@
     <param name="astar/ignore_dyn" value="$(arg guide_ignore_dyn)" type="bool"/>
     <param name="manager/guide_ignore_dyn" value="$(arg guide_ignore_dyn)" type="bool"/>
     <param name="manager/guide_zclamp" value="$(arg guide_zclamp)" type="bool"/>   <!-- [CD2 25/11] -->
+    <param name="astar/max_search_time" value="$(arg guide_max_time)" type="double"/>   <!-- [M7 02/12] -->
+    <param name="manager/late_jump_tol" value="$(arg late_jump_tol)" type="double"/>
+    <param name="manager/late_vjump_tol" value="$(arg late_vjump_tol)" type="double"/>
+    <param name="manager/late_discard_max" value="$(arg late_discard_max)" type="int"/>
     <param name="fsm/replan_latency" value="$(arg replan_latency)" type="double"/>
     <param name="fsm/replan_latency_em" value="$(arg replan_latency_em)" type="double"/>   <!-- [CD2 10/11] -->
     <param name="fsm/khan_gen" value="$(arg khan_gen)" type="bool"/>   <!-- [CD2 24/11] -->

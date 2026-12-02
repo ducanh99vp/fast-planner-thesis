@@ -49,6 +49,12 @@ void FastPlannerManager::initPlanModules(ros::NodeHandle& nh) {
   nh.param("manager/dyn_check_horizon", pp_.dyn_check_horizon_, -1.0);
   nh.param("manager/guide_ignore_dyn", guide_ignore_dyn_, false);   // [CD2 21/10]
   nh.param("manager/guide_zclamp", guide_zclamp_, false);           // [CD2 25/11] false = nhu cu
+  nh.param("manager/late_jump_tol", late_jump_tol_, -1.0);         // [M7 02/12] <= 0 = tat (nhu cu)
+  nh.param("manager/late_vjump_tol", late_vjump_tol_, 0.3);
+  nh.param("manager/late_discard_max", late_discard_max_, 2);
+  if (late_jump_tol_ > 0.0)
+    ROS_WARN("[M7 02/12] chan ke hoach phat tre: lenh nhay > %.2f m hoac > %.2f m/s thi bo (toi da %d lan lien tiep)",
+             late_jump_tol_, late_vjump_tol_, late_discard_max_);
   nh.param("astar/z_min", guide_zmin_, -1e5);                       // [CD2 25/11] cung dai voi A* toan cuc
   nh.param("astar/z_max", guide_zmax_, 1e5);
   if (guide_zclamp_)
@@ -158,6 +164,7 @@ bool FastPlannerManager::planGlobalPath(const Eigen::Vector3d& start, const Eige
   }
   int status   = geo_path_finder_->search(s0, end, false, -1.0);
   t_global_ms_ = (ros::Time::now() - t1).toSec() * 1000.0;
+  global_timeout_ = (status == Astar::TIMEOUT);   // [M7 02/12]
   if (status != Astar::REACH_END) return false;
   path = geo_path_finder_->getPath();
   if (geo_path_finder_->n_dyn_pen_ > 0) {   // [CD2 P3L] chan doan: duong toan cuc co ne lan dong khong
@@ -650,6 +657,33 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
 
   cout << "[kino replan]: Reallocate ratio: " << ratio << endl;
   if (ratio > 3.0) ROS_ERROR("reallocate error.");
+
+  /* [M7 02/12] Chan ke hoach phat tre (xem late_jump_tol_ trong planner_manager.h). So lenh traj_server SE phat ngay khi
+     nhan quy dao nay (quy dao moi tai bay gio - moc) voi lenh dang phat (quy dao cu tai bay gio). */
+  if (late_jump_tol_ > 0.0 && local_data_.duration_ > 0.0) {
+    const ros::Time t_phat = ros::Time::now();
+    const double    tre    = (t_phat - new_start_time).toSec();
+    if (tre > 0.0) {
+      const double t_cu  = std::min(std::max((t_phat - local_data_.start_time_).toSec(), 0.0), local_data_.duration_);
+      const double t_moi = std::min(tre, pos.getTimeSum());
+      const double dp = (pos.evaluateDeBoorT(t_moi) - local_data_.position_traj_.evaluateDeBoorT(t_cu)).norm();
+      const double dv =
+          (pos.getDerivative().evaluateDeBoorT(t_moi) - local_data_.velocity_traj_.evaluateDeBoorT(t_cu)).norm();
+      const bool nhay = dp > late_jump_tol_ || dv > late_vjump_tol_;
+      if (nhay && late_discards_ < late_discard_max_) {
+        ++late_discards_;
+        cout << "[M7 tre] ke hoach phat tre " << tre << " s, lenh nhay " << dp << " m / " << dv << " m/s -> BO (lan "
+             << late_discards_ << "/" << late_discard_max_ << ")" << endl;
+        publishTiming(t_search * 1000.0 + t_global_ms_, t_opt * 1000.0, false);
+        t_global_ms_ = 0.0;
+        return false;
+      }
+      if (nhay)
+        cout << "[M7 tre] ke hoach phat tre " << tre << " s, lenh nhay " << dp << " m / " << dv << " m/s -> da bo "
+             << late_discards_ << " lan lien tiep, NHAN" << endl;
+    }
+  }
+  late_discards_ = 0;
 
   // save planned results
 

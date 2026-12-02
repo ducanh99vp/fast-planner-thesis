@@ -56,6 +56,7 @@
   <arg name="fs0" default=""/> <arg name="fn0" default=""/>
   <arg name="fs1" default=""/> <arg name="fn1" default=""/>
   <arg name="fs2" default=""/> <arg name="fn2" default=""/>
+  <arg name="chong_tre" default="false"/>   <!-- [M7 02/12] chong ke hoach phat tre (xem uav_mot.xml) -->
 
   <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
   <node pkg="map_generator" name="random_forest" type="random_forest" output="screen">
@@ -131,7 +132,7 @@
       <arg name="color_r" value="0.0"/> <arg name="color_g" value="0.0"/> <arg name="color_b" value="1.0"/>
       <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
       <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
-      <arg name="neighbors" value="$(arg nb0)"/>
+      <arg name="neighbors" value="$(arg nb0)"/> <arg name="chong_tre" value="$(arg chong_tre)"/>
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_self" value="$(arg fs0)"/> <arg name="form_nb" value="$(arg fn0)"/>
@@ -143,7 +144,7 @@
       <arg name="color_r" value="1.0"/> <arg name="color_g" value="0.0"/> <arg name="color_b" value="0.0"/>
       <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
       <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
-      <arg name="neighbors" value="$(arg nb1)"/>
+      <arg name="neighbors" value="$(arg nb1)"/> <arg name="chong_tre" value="$(arg chong_tre)"/>
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_self" value="$(arg fs1)"/> <arg name="form_nb" value="$(arg fn1)"/>
@@ -155,7 +156,7 @@
       <arg name="color_r" value="0.0"/> <arg name="color_g" value="0.8"/> <arg name="color_b" value="0.0"/>
       <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
       <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
-      <arg name="neighbors" value="$(arg nb2)"/>
+      <arg name="neighbors" value="$(arg nb2)"/> <arg name="chong_tre" value="$(arg chong_tre)"/>
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_self" value="$(arg fs2)"/> <arg name="form_nb" value="$(arg fn2)"/>

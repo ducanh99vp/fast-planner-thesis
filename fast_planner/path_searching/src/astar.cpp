@@ -70,7 +70,15 @@ int Astar::search(Eigen::Vector3d start_pt, Eigen::Vector3d end_pt, bool dynamic
   NodePtr terminate_node = NULL;
 
   /* ---------- search loop ---------- */
+  const ros::Time t_search_begin = ros::Time::now();   // [M7 02/12]
+  int n_iter = 0;
   while (!open_set_.empty()) {
+    if (max_search_time_ > 0.0 && (++n_iter & 63) == 0 &&
+        (ros::Time::now() - t_search_begin).toSec() > max_search_time_) {
+      cout << "[M7 tre] A* toan cuc qua han " << max_search_time_ * 1000.0 << " ms (" << use_node_num_ << " nut), bo cuoc"
+           << endl;
+      return TIMEOUT;
+    }
     /* ---------- get lowest f_score node ---------- */
     cur_node = open_set_.top();
     // cout << "pos: " << cur_node->state.head(3).transpose() << endl;
@@ -247,6 +255,7 @@ void Astar::setParam(ros::NodeHandle& nh) {
   nh.param("astar/z_min", z_min_, -1e5);   // [CD1]
   nh.param("astar/z_max", z_max_, 1e5);    // [CD1]
   nh.param("astar/z_weight", z_weight_, 1.0);   // [CD1]
+  nh.param("astar/max_search_time", max_search_time_, -1.0);   // [M7 02/12] <= 0 = tat
   tie_breaker_ = 1.0 + 1.0 / 10000;
 
   cout << "margin:" << margin_ << endl;

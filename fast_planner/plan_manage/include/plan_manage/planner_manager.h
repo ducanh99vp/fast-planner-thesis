@@ -84,6 +84,13 @@ public:
   bool planGlobalPath(const Eigen::Vector3d& start, const Eigen::Vector3d& end,
                       vector<Eigen::Vector3d>& path);
   double t_global_ms_ = 0.0;   // [CD1] cong vao t_fe cua lan lap ke hoach ngay sau
+  bool global_timeout_ = false;   // [M7 02/12] lan planGlobalPath gan nhat that bai vi qua astar/max_search_time
+  /* [M7 02/12] CHAN KE HOACH PHAT TRE. Moc quy dao moi = luc ban giao (bay gio + replan_latency) da chon TRUOC khi lap; lap
+     lau hon thi luc phat moc da qua, traj_server nhay vao giua quy dao moi. Neu luc phat lenh moi (vi tri / van toc tai
+     bay gio) lech lenh dang bay > late_jump_tol_ m hoac > late_vjump_tol_ m/s thi BO ke hoach (bao that bai -> FSM lap
+     lai tu trang thai lenh tai bay gio + tre), toi da late_discard_max_ lan lien tiep roi nhan. late_jump_tol_ <= 0 = tat. */
+  double late_jump_tol_ = -1.0, late_vjump_tol_ = 0.3;
+  int    late_discard_max_ = 2, late_discards_ = 0;
   bool globalPathFree(const vector<Eigen::Vector3d>& path, size_t from);   // [CD1]
   bool segmentFree(const Eigen::Vector3d& a, const Eigen::Vector3d& b);    // [CD1]
   bool guide_ignore_dyn_ = false;   // [CD2 21/10] tam nhin chon dich tam bo qua vet quet

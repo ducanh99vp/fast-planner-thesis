@@ -149,6 +149,10 @@ private:
   Eigen::Vector3d s_start_;
  public:
   int n_dyn_pen_ = 0;   // [CD2 P3L] so buoc bi phat o lan tim gan nhat (chan doan)
+  /* [M7 02/12] Gioi han thoi gian tim (giay, <= 0 = tat, nhu cu). A* dong hoc da co gioi han tu CD2 13/10
+     (search/max_search_time); A* toan cuc thi chua: 3 UAV chung CPU -> co lan 0,6-1,0 s -> ke hoach phat tre
+     0,44-0,81 s so voi moc -> traj_server nhay vao giua quy dao -> nghieng 39-137 do. */
+  double max_search_time_ = -1.0;
  private:
   bool occFree(const Eigen::Vector3d& p, double r);   // [CD1]
   int allocate_num_;
@@ -172,7 +176,7 @@ public:
   Astar(){};
   ~Astar();
 
-  enum { REACH_END = 1, NO_PATH = 2 };
+  enum { REACH_END = 1, NO_PATH = 2, TIMEOUT = 3 };   // [M7 02/12] TIMEOUT: qua astar/max_search_time
 
   /* main API */
   void setParam(ros::NodeHandle& nh);

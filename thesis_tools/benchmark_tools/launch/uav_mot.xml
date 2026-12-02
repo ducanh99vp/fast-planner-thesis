@@ -26,6 +26,9 @@
   <arg name="form_adapt" default="false"/>
   <arg name="form_d_lo"  default="0.4"/>
   <arg name="form_d_hi"  default="1.2"/>
+  <!-- [M7 02/12] chong ke hoach phat tre: A* toan cuc toi da 0,1 s + bo ke hoach lam lenh nhay > 0,1 m / 0,3 m/s.
+       Mac dinh false = dung nhu GD cua CD2 (moi ket qua S0/S1/S2 truoc 02/12 chay voi false). -->
+  <arg name="chong_tre" default="false"/>
 
   <!-- 1. Ten tuyet doi trong fast_planner_node -> ten tuong doi (ap cho moi node khai bao sau trong nhom) -->
   <remap from="/planning/bspline"              to="planning/bspline"/>
@@ -111,6 +114,8 @@
     <arg name="dyn_ct_global"     value="false"/>
     <arg name="shot_goal_zm"      value="0.05"/>
     <arg name="near_goal_check"   value="true"/>
+    <arg name="guide_max_time"    value="$(eval 0.1 if str(arg('chong_tre')).lower() == 'true' else -1.0)"/>   <!-- [M7 02/12] -->
+    <arg name="late_jump_tol"     value="$(eval 0.1 if str(arg('chong_tre')).lower() == 'true' else -1.0)"/>
   </include>
 
   <!-- [M7a buoc 3-4] Ban do cua UAV nay nghe quy dao hang xom (sdf_map/neighbors, doc trong SDFMap::initMap);

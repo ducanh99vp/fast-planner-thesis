@@ -585,12 +585,19 @@ Eigen::Vector3d KinoReplanFSM::guideTarget(Eigen::Vector3d& target_vel) {
   if (!reuse) {
     vector<Eigen::Vector3d> path;
     if (!planner_manager_->planGlobalPath(start_pt_, end_pt_, path)) {
-      ROS_WARN("[global guide] khong co duong toan cuc, nham thang dich");
-      guide_path_.clear();
-      return end_pt_;
+      /* [M7 02/12] A* toan cuc qua han (astar/max_search_time): giu duong cu (k0 = diem gan nhat da tinh o tren) neu no
+         van dan toi dich hien tai; khong co duong cu thi nhu cu (nham thang dich). */
+      if (planner_manager_->global_timeout_ && guide_path_.size() >= 2 && (guide_path_.back() - end_pt_).norm() < 0.5) {
+        cout << "[M7 tre] A* toan cuc qua han -> giu duong toan cuc cu" << endl;
+      } else {
+        ROS_WARN("[global guide] khong co duong toan cuc, nham thang dich");
+        guide_path_.clear();
+        return end_pt_;
+      }
+    } else {
+      guide_path_ = path;
+      k0          = 0;
     }
-    guide_path_ = path;
-    k0          = 0;
   }
   visualization_->drawGeometricPath(guide_path_, 0.08, Eigen::Vector4d(0.0, 0.8, 0.2, 1.0), 1);
   /* Dich tam = diem XA NHAT tren duong (<= guide_dist_ tinh theo duong) ma doan thang tu

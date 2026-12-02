@@ -18,6 +18,7 @@
   <arg name="config"     default="GD"/>
   <arg name="trial"      default="0"/>
   <arg name="timeout"    default="60.0"/>
+  <arg name="chong_tre"  default="false"/>   <!-- [M7 02/12] -->
   <!-- [M7a 01/12] khong dat vat can dong trong 1,5 m quanh 6 diem dau / cuoi (dot dd2 hat 4: hop de len diem xuat phat uav0) -->
   <arg name="no_spawn"   default="-6.56,5.01,1.5;-2.94,-8.51,1.5;-9.70,-6.70,1.5;0.20,3.20,1.5;2.01,-3.56,1.5;-11.51,0.06,1.5"/>
 
@@ -30,5 +31,6 @@
     <arg name="dyn_var_speed" value="$(arg dyn_var_speed)"/> <arg name="dyn_var_dir" value="$(arg dyn_var_dir)"/>
     <arg name="out_csv" value="$(arg out_csv)"/> <arg name="config" value="$(arg config)"/>
     <arg name="trial" value="$(arg trial)"/> <arg name="timeout" value="$(arg timeout)"/>
+    <arg name="chong_tre" value="$(arg chong_tre)"/>
   </include>
 </launch>
