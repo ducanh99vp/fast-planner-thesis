@@ -17,7 +17,7 @@
   <arg name="config"     default="GD"/>
   <arg name="trial"      default="0"/>
   <arg name="timeout"    default="70.0"/>
-  <arg name="chong_tre"  default="false"/>   <!-- [M7 02/12] -->
+  <arg name="chong_tre"  default="true"/>   <!-- [M7 03/12: mac dinh true; ket qua truoc 02/12 chay false] -->
   <!-- [M7b] so hang giu doi hinh: 0 = S0 (tat); > 0 trong so co dinh = S1 -->
   <arg name="lambda_form" default="0.0"/>
   <arg name="form_grad_check" default="false"/>

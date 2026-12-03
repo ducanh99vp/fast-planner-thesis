@@ -27,8 +27,8 @@
   <arg name="form_d_lo"  default="0.4"/>
   <arg name="form_d_hi"  default="1.2"/>
   <!-- [M7 02/12] chong ke hoach phat tre: A* toan cuc toi da 0,1 s + bo ke hoach lam lenh nhay > 0,1 m / 0,3 m/s.
-       Mac dinh false = dung nhu GD cua CD2 (moi ket qua S0/S1/S2 truoc 02/12 chay voi false). -->
-  <arg name="chong_tre" default="false"/>
+       false = dung nhu GD cua CD2 (moi ket qua S0/S1/S2 truoc 02/12 chay voi false). 03/12: mac dinh true cho M7. -->
+  <arg name="chong_tre" default="true"/>
 
   <!-- 1. Ten tuyet doi trong fast_planner_node -> ten tuong doi (ap cho moi node khai bao sau trong nhom) -->
   <remap from="/planning/bspline"              to="planning/bspline"/>

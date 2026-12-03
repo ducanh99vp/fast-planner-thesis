@@ -56,7 +56,7 @@
   <arg name="fs0" default=""/> <arg name="fn0" default=""/>
   <arg name="fs1" default=""/> <arg name="fn1" default=""/>
   <arg name="fs2" default=""/> <arg name="fn2" default=""/>
-  <arg name="chong_tre" default="false"/>   <!-- [M7 02/12] chong ke hoach phat tre (xem uav_mot.xml) -->
+  <arg name="chong_tre" default="true"/>   <!-- [M7 03/12: mac dinh true; ket qua truoc 02/12 chay false] chong ke hoach phat tre (xem uav_mot.xml) -->
 
   <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
   <node pkg="map_generator" name="random_forest" type="random_forest" output="screen">

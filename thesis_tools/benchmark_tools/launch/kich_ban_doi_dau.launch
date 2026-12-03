@@ -18,7 +18,7 @@
   <arg name="config"     default="GD"/>
   <arg name="trial"      default="0"/>
   <arg name="timeout"    default="60.0"/>
-  <arg name="chong_tre"  default="false"/>   <!-- [M7 02/12] -->
+  <arg name="chong_tre"  default="true"/>   <!-- [M7 03/12: mac dinh true; ket qua truoc 02/12 chay false] -->
   <!-- [M7a 01/12] khong dat vat can dong trong 1,5 m quanh 6 diem dau / cuoi (dot dd2 hat 4: hop de len diem xuat phat uav0) -->
   <arg name="no_spawn"   default="-6.56,5.01,1.5;-2.94,-8.51,1.5;-9.70,-6.70,1.5;0.20,3.20,1.5;2.01,-3.56,1.5;-11.51,0.06,1.5"/>
 
