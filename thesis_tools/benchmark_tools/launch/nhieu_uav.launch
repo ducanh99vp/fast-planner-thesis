@@ -14,6 +14,8 @@
   <arg name="p_num"      default="60"/>
   <arg name="c_num"      default="10"/>
   <arg name="p_hmin"     default="3.0"/>
+  <!-- [M7b 07/12] map_file khac rong = nap ban do PCD (map_publisher, vd kich ban khe hep) THAY cho rung cot random_forest -->
+  <arg name="map_file"   default=""/>
 
   <!-- vat can dong (mac dinh = kich ban van toc deu ngoai troi cua CD2) -->
   <arg name="dyn_obs"       default="1"/>
@@ -53,13 +55,23 @@
   <arg name="lambda_form" default="0.0"/>
   <arg name="form_grad_check" default="false"/>
   <arg name="form_adapt" default="false"/> <arg name="form_d_lo" default="0.4"/> <arg name="form_d_hi" default="1.2"/>   <!-- [M7b S2] -->
+  <arg name="form_giu_cuoi" default="false"/>   <!-- [M7b 07/12] xem uav_mot.xml -->
+  <arg name="chan_doan" default="false"/>   <!-- [M7b 08/12] -->
+  <arg name="may_rong" default="false"/>   <!-- [M7b 08/12] xem uav_mot.xml -->
+  <arg name="form_nhin_truoc" default="false"/>   <!-- [M7b 08/12 b2] xem uav_mot.xml -->
+  <arg name="nb_cao" default="1.5"/>   <!-- [M7b 08/12] MAC DINH 1,5 cho moi kich ban nhieu UAV: tru hang xom cao 3 m -> cam bay chong tren/duoi (downwash ngoai thuc te); 0,267 = ket qua truoc 08/12 -->
+  <arg name="form_hoi_phuc" default="-1.0"/>   <!-- [M7b 08/12] xem uav_mot.xml -->
   <arg name="fs0" default=""/> <arg name="fn0" default=""/>
   <arg name="fs1" default=""/> <arg name="fn1" default=""/>
   <arg name="fs2" default=""/> <arg name="fn2" default=""/>
   <arg name="chong_tre" default="true"/>   <!-- [M7 03/12: mac dinh true; ket qua truoc 02/12 chay false] chong ke hoach phat tre (xem uav_mot.xml) -->
 
   <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
-  <node pkg="map_generator" name="random_forest" type="random_forest" output="screen">
+  <node pkg="map_generator" name="map_publisher" type="map_publisher" output="screen" if="$(eval arg('map_file') != '')">   <!-- [M7b 07/12] -->
+    <param name="map_file" value="$(arg map_file)"/>
+    <param name="rate"     value="10.0"/>
+  </node>
+  <node pkg="map_generator" name="random_forest" type="random_forest" output="screen" unless="$(eval arg('map_file') != '')">
     <remap from="~odometry" to="/uav1/state_ukf/odom"/>
     <param name="init_state_x"   value="-19.0"/>
     <param name="init_state_y"   value="0.0"/>
@@ -135,6 +147,7 @@
       <arg name="neighbors" value="$(arg nb0)"/> <arg name="chong_tre" value="$(arg chong_tre)"/>
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+      <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_self" value="$(arg fs0)"/> <arg name="form_nb" value="$(arg fn0)"/>
     </include>
   </group>
@@ -147,6 +160,7 @@
       <arg name="neighbors" value="$(arg nb1)"/> <arg name="chong_tre" value="$(arg chong_tre)"/>
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+      <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_self" value="$(arg fs1)"/> <arg name="form_nb" value="$(arg fn1)"/>
     </include>
   </group>
@@ -159,6 +173,7 @@
       <arg name="neighbors" value="$(arg nb2)"/> <arg name="chong_tre" value="$(arg chong_tre)"/>
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+      <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_self" value="$(arg fs2)"/> <arg name="form_nb" value="$(arg fn2)"/>
     </include>
   </group>

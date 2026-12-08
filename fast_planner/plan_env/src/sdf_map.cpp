@@ -86,6 +86,7 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
   node_.param("sdf_map/dyn_sweep_inflate", mp_.dyn_sweep_inflate_, -1.0);
   node_.param("sdf_map/dyn_reflect", mp_.dyn_reflect_, false);   // [CD2 25/10] false = thang (nhu P2)
   node_.param("sdf_map/dyn_pred_T", mp_.dyn_pred_T_, -1.0);      // [CD2 P3] <= 0 = tat
+  node_.param("sdf_map/empty_cloud_pred", mp_.empty_cloud_pred_, false);   // [M7b 08/12] false = nhu cu
   node_.param("sdf_map/dyn_pred_pair", mp_.dyn_pred_pair_, false);   // [CD2 P3 26/10]
   node_.param("sdf_map/dyn_unc_acc", mp_.dyn_unc_acc_, -1.0);        // [CD2 13/11 huong 1] <= 0 = tat
   node_.param("sdf_map/dyn_unc_max", mp_.dyn_unc_max_, 0.5);         // [CD2 13/11 huong 1]
@@ -962,6 +963,7 @@ bool SDFMap::footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c) {
    tiep (khong phan xa, khong xet dung nhau), la mot muc rieng trong dyn_pred_ dat SAU cac muc chinh: moi noi dung
    deu lay min tren tat ca cac muc nen ca hai nhanh deu la vat can. Truoc diem tach hai nhanh trung nhau. */
 void SDFMap::updateDynPred() {
+  last_pred_t_ = ros::Time::now().toSec();   // [M7b 08/12]
   dyn_pred_.clear();
   dyn_pred_n_ct_ = 0;   // [CD2 25/11 A]
   if (mp_.dyn_pred_T_ <= 0.0) return;
@@ -1511,6 +1513,9 @@ void SDFMap::updateOccupancyCallback(const ros::TimerEvent& /*event*/) {
 }
 
 void SDFMap::updateESDFCallback(const ros::TimerEvent& /*event*/) {
+  /* [M7b 08/12] Cam bien mo phong (pcl_render_node) KHONG phat gi khi trong 5 m khong co diem -> cloudCallback khong
+     chay -> du doan vat can dong + hang xom dong bang. empty_cloud_pred: qua 0,15 s chua lam moi thi lam moi o day. */
+  if (mp_.empty_cloud_pred_ && ros::Time::now().toSec() - last_pred_t_ > 0.15) updateDynPred();
   if (!md_.esdf_need_update_) return;
 
   /* esdf */
@@ -1581,7 +1586,14 @@ void SDFMap::cloudCallback(const sensor_msgs::PointCloud2ConstPtr& img) {
     return;
   }
 
-  if (latest_cloud.points.size() == 0) return;
+  /* [M7b 08/12] Dam may rong (bai thoang, khong vat can tinh trong tam cam bien 5 m) -> ham return truoc
+     applyVirtualBounds() -> updateDynPred() KHONG chay -> du doan vat can dong + UAV hang xom DONG BANG o lan
+     cuoi con thay vat can tinh. Kich ban khe hep: sau khe f_F keo UAV ve o doi hinh tinh tu vi tri hang xom cu.
+     empty_cloud_pred = true: van lam moi du doan (chi updateDynPred, khong dung ban do). */
+  if (latest_cloud.points.size() == 0) {
+    if (mp_.empty_cloud_pred_) updateDynPred();
+    return;
+  }
 
   if (isnan(md_.camera_pos_(0)) || isnan(md_.camera_pos_(1)) || isnan(md_.camera_pos_(2))) return;
 

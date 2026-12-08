@@ -23,6 +23,10 @@
   <arg name="form_grad_check" default="false"/>
   <!-- [M7b S2] form_adapt true = trong so thich nghi theo khoang cach vat can tinh + dong (d_lo -> 0, d_hi -> 1) -->
   <arg name="form_adapt" default="false"/> <arg name="form_d_lo" default="0.4"/> <arg name="form_d_hi" default="1.2"/>
+  <arg name="form_giu_cuoi" default="false"/>   <!-- [M7b 07/12] xem uav_mot.xml -->
+  <arg name="form_nhin_truoc" default="false"/>   <!-- [M7b 08/12 b2] xem uav_mot.xml -->
+  <arg name="nb_cao" default="1.5"/>   <!-- [M7b 08/12] MAC DINH 1,5 cho moi kich ban nhieu UAV: tru hang xom cao 3 m -> cam bay chong tren/duoi (downwash ngoai thuc te); 0,267 = ket qua truoc 08/12 -->
+  <arg name="form_hoi_phuc" default="-1.0"/>   <!-- [M7b 08/12] xem uav_mot.xml -->
 
   <include file="$(find benchmark_tools)/launch/nhieu_uav.launch">
     <arg name="x0" value="-17.35"/> <arg name="y0" value="0.00"/>  <arg name="gx0" value="19.00"/> <arg name="gy0" value="-0.85"/>
@@ -31,6 +35,7 @@
     <arg name="doi_hinh" value="1.155,0.0;-0.577,1.0;-0.577,-1.0"/>
     <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
     <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+    <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
     <!-- vi tri tung UAV va hai hang xom (thu tu hang xom: uav0 <- uav1, uav2; uav1 <- uav0, uav2; uav2 <- uav0, uav1) -->
     <arg name="fs0" value="1.155,0.0"/>   <arg name="fn0" value="-0.577,1.0;-0.577,-1.0"/>
     <arg name="fs1" value="-0.577,1.0"/>  <arg name="fn1" value="1.155,0.0;-0.577,-1.0"/>

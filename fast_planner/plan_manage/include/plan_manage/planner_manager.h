@@ -90,6 +90,10 @@ public:
      bay gio) lech lenh dang bay > late_jump_tol_ m hoac > late_vjump_tol_ m/s thi BO ke hoach (bao that bai -> FSM lap
      lai tu trang thai lenh tai bay gio + tre), toi da late_discard_max_ lan lien tiep roi nhan. late_jump_tol_ <= 0 = tat. */
   double late_jump_tol_ = -1.0, late_vjump_tol_ = 0.3;
+  /* [M7b 07/12] true = khi f_F bat, KHONG tha diem cuoi (ENDPOINT mem lambda4 0,01) luc A* chua toi dich tam: giu 3 diem
+     dieu khien cuoi o trang thai A* da tim (phia truoc). Ly do: kich ban khe hep, sau khe f_F (lambda 0,5) keo diem
+     cuoi cua UAV dau lui ve phia hai UAV sau -> ca doi cho nhau, tien-lui toi het gio. false = nhu cu. */
+  bool form_end_fixed_ = false;
   int    late_discard_max_ = 2, late_discards_ = 0;
   bool globalPathFree(const vector<Eigen::Vector3d>& path, size_t from);   // [CD1]
   bool segmentFree(const Eigen::Vector3d& a, const Eigen::Vector3d& b);    // [CD1]

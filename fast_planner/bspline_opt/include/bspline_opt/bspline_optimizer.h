@@ -57,6 +57,7 @@ public:
   void            setEnvironment(const EDTEnvironment::Ptr& env);
   void            setParam(ros::NodeHandle& nh);
   void            setDynStart(double t_abs) { dyn_start_t_ = t_abs; }   // [CD2 P3] thoi gian tuyet doi cua t = 0
+  bool            formationOn() const { return lambda_form_ > 0.0 && !form_nb_.empty(); }   // [M7b 07/12] f_F dang bat
   void            setDynScale(double s) { dyn_scale_ = s; }              // [CD2 P3] giam f_d khi pham khoang ho tinh
   void            setDistScale(double s) { dist_scale_ = s; }            // [CD2 26/11] tang lambda2 khi sat tuong that
   double          lambdaDyn() const { return lambda9_; }
@@ -148,6 +149,8 @@ private:
   std::vector<Eigen::Vector2d> form_nb_;   // cung thu tu voi sdf_map/neighbors
   bool form_grad_check_ = false;           // kiem gradient bang sai phan so (vai lan dau)
   int  form_check_n_ = 0;
+  bool debug_terms_ = false;               // [M7b 08/12 chan doan] in luc day theo x cua tung thanh phan sau moi lan toi uu chinh
+  void logTerms(const Eigen::MatrixXd& ctrl_in);
   vector<Eigen::Vector3d> g_form_;
   void calcFormationCost(const vector<Eigen::Vector3d>& q, double& cost, vector<Eigen::Vector3d>& gradient);
   void checkFormationGrad();
@@ -158,6 +161,16 @@ private:
      (S1): moi trong so = 1. */
   bool   form_adapt_ = false;
   double form_d_lo_ = 0.4, form_d_hi_ = 1.2;
+  /* [M7b 08/12 b2] true = trong so NHIN TRUOC: w tai moi mau = min cua w cac mau tu do toi het cua so (3 s) -> doi hinh
+     nha ra NGAY khi lan hep xuat hien trong cua so, khong doi toi luc UAV vao toi noi. false = nhu cu (tung mau). */
+  bool   form_lookahead_ = false;
+  /* [M7b 08/12 hoi phuc] > 0 = PHUC HOI CO HAN: khoang ho dung tinh trong so khong duoc tang nhanh hon form_recover_rate_
+     (m/s) ke tu cho hep vua qua: d_eff(t) = min(d(t), min_h [d_h + rate * (t - t_h)]) tren lich su khoang ho cua CHINH UAV
+     nay (cac mau ke hoach da qua, giu 6 s) va cac mau truoc do trong cung ke hoach. Ly do: kich ban khe hep, vua ra khoi
+     khe w nhay ve 1, f_F keo hai UAV sau dat ra y +-1 khi con o mep khe -> cat goc tuong (than-tuong 3-15 cm).
+     <= 0 = nhu cu. */
+  double form_recover_rate_ = -1.0;
+  std::vector<std::pair<double, double>> form_hist_;   // (t tuyet doi, khoang ho cua UAV nay)
   std::vector<std::vector<double>> w_form_;   // [mau][hang xom]
   void computeFormationWeights();
 

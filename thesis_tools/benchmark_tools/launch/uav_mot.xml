@@ -24,6 +24,13 @@
   <arg name="form_grad_check" default="false"/>
   <!-- [M7b S2] trong so thich nghi theo khoang cach vat can (tinh + dong): false = S1 -->
   <arg name="form_adapt" default="false"/>
+  <!-- [M7b 07/12] true = khi f_F bat, giu diem cuoi ke hoach o trang thai A* (khong cho f_F keo lui); false = nhu cu -->
+  <arg name="form_giu_cuoi" default="false"/>
+  <arg name="form_hoi_phuc" default="-1.0"/>   <!-- [M7b 08/12] toc do tang khoang ho toi da sau cho hep (m/s), <= 0 = tat (optimization/form_recover_rate) -->
+  <arg name="nb_cao" default="0.267"/>   <!-- [M7b 08/12] nua cao tru hang xom (sdf_map/nb_half_h); 0,267 = nhu cu; lon hon = cam bay chong -->
+  <arg name="form_nhin_truoc" default="false"/>   <!-- [M7b 08/12 b2] trong so S2 nhin truoc (optimization/form_lookahead) -->
+  <arg name="may_rong" default="false"/>   <!-- [M7b 08/12] true = dam may rong van lam moi du doan (sdf_map/empty_cloud_pred) -->
+  <arg name="chan_doan" default="false"/>   <!-- [M7b 08/12] true = in luc tung thanh phan (optimization/debug_terms) -->
   <arg name="form_d_lo"  default="0.4"/>
   <arg name="form_d_hi"  default="1.2"/>
   <!-- [M7 02/12] chong ke hoach phat tre: A* toan cuc toi da 0,1 s + bo ke hoach lam lenh nhay > 0,1 m / 0,3 m/s.
@@ -126,6 +133,12 @@
   <param name="fast_planner_node/optimization/form_nb"         value="$(arg form_nb)" type="str"/>
   <param name="fast_planner_node/optimization/form_grad_check" value="$(arg form_grad_check)" type="bool"/>
   <param name="fast_planner_node/optimization/form_adapt" value="$(arg form_adapt)" type="bool"/>   <!-- [M7b S2] -->
+  <param name="fast_planner_node/manager/form_end_fixed" value="$(arg form_giu_cuoi)" type="bool"/>   <!-- [M7b 07/12] -->
+  <param name="fast_planner_node/optimization/debug_terms" value="$(arg chan_doan)" type="bool"/>   <!-- [M7b 08/12] -->
+  <param name="fast_planner_node/sdf_map/empty_cloud_pred" value="$(arg may_rong)" type="bool"/>   <!-- [M7b 08/12] -->
+  <param name="fast_planner_node/optimization/form_lookahead" value="$(arg form_nhin_truoc)" type="bool"/>   <!-- [M7b 08/12 b2] -->
+  <param name="fast_planner_node/sdf_map/nb_half_h" value="$(arg nb_cao)" type="double"/>   <!-- [M7b 08/12] -->
+  <param name="fast_planner_node/optimization/form_recover_rate" value="$(arg form_hoi_phuc)" type="double"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/optimization/form_d_lo"  value="$(arg form_d_lo)" type="double"/>
   <param name="fast_planner_node/optimization/form_d_hi"  value="$(arg form_d_hi)" type="double"/>
   <node pkg="benchmark_tools" type="chuyen_quy_dao.py" name="chuyen_quy_dao" output="screen"/>

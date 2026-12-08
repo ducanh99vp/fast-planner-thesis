@@ -50,6 +50,7 @@ void FastPlannerManager::initPlanModules(ros::NodeHandle& nh) {
   nh.param("manager/guide_ignore_dyn", guide_ignore_dyn_, false);   // [CD2 21/10]
   nh.param("manager/guide_zclamp", guide_zclamp_, false);           // [CD2 25/11] false = nhu cu
   nh.param("manager/late_jump_tol", late_jump_tol_, -1.0);         // [M7 02/12] <= 0 = tat (nhu cu)
+  nh.param("manager/form_end_fixed", form_end_fixed_, false);       // [M7b 07/12] false = nhu cu
   nh.param("manager/late_vjump_tol", late_vjump_tol_, 0.3);
   nh.param("manager/late_discard_max", late_discard_max_, 2);
   if (late_jump_tol_ > 0.0)
@@ -382,6 +383,16 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
   }
 
   plan_data_.kino_path_ = kino_path_finder_->getKinoTraj(0.01);
+  {   // [M7b 08/12 chan doan] trang thai A* + x cua duong A* (khong doi ket qua)
+    static int dbg = -1;
+    if (dbg < 0) { ros::NodeHandle pn("~"); bool b = false; pn.param("optimization/debug_terms", b, false); dbg = b ? 1 : 0; }
+    if (dbg && !plan_data_.kino_path_.empty()) {
+      double xmin = 1e9; for (auto& p : plan_data_.kino_path_) xmin = std::min(xmin, p(0));
+      ROS_INFO("[chan doan] A* %s | x dau %.2f min %.2f cuoi %.2f | v0 x %.2f | dich x %.2f",
+               status == KinodynamicAstar::REACH_END ? "REACH_END" : "HORIZON", plan_data_.kino_path_.front()(0), xmin,
+               plan_data_.kino_path_.back()(0), start_vel(0), end_pt(0));
+    }
+  }
 
   t_search = (ros::Time::now() - t1).toSec();
 
@@ -402,7 +413,8 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
   int cost_function = BsplineOptimizer::NORMAL_PHASE;
 
   if (status != KinodynamicAstar::REACH_END) {
-    cost_function |= BsplineOptimizer::ENDPOINT;
+    // [M7b 07/12] form_end_fixed: f_F bat thi giu diem cuoi (xem planner_manager.h)
+    if (!(form_end_fixed_ && bspline_optimizers_[0]->formationOn())) cost_function |= BsplineOptimizer::ENDPOINT;
   }
 
   const Eigen::MatrixXd ctrl_init = ctrl_pts;   // [CD2 P3] de giai lai khi f_d pham khoang ho tinh

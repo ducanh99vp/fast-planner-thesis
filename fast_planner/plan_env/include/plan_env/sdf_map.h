@@ -112,6 +112,8 @@ struct MappingParameters {
   double dyn_sweep_inflate_;     // [CD2] P2: no them quanh vat can dong (m)
   bool dyn_reflect_;             // [CD2 25/10] du doan biet tuong: duong du doan cham vat can tinh thi phan xa
   double dyn_pred_T_;            // [CD2 P3] chan troi bo dem du doan theo thoi gian (s); <= 0 = tat
+  bool   empty_cloud_pred_ = false;   // [M7b 08/12] true = khong co dam may (khong thay gi trong 5 m) VAN lam moi du doan (timer ESDF)
+                                      // vat can dong + hang xom; false = nhu cu (return som -> du doan dong bang)
   bool dyn_pred_pair_;           // [CD2 P3 26/10] du doan hai vat can dong dung nhau -> ca hai dao chieu
   double dyn_unc_acc_;           // [CD2 13/11 huong 1] gia toc lon nhat gia dinh cua vat can (m/s^2); <= 0 = tat
   double dyn_unc_max_;           // [CD2 13/11 huong 1] tran cua vung bat dinh moi phia (m)
@@ -358,6 +360,7 @@ private:
   std::vector<DynPred> dyn_pred_;
   int dyn_pred_n_ct_ = 0;   // [CD2 25/11 A] so muc TRUOC cac muc re tiep (muc chinh + nhanh phu)
   void updateDynPred();                                                // [CD2 P3]
+  double last_pred_t_ = 0.0;   // [M7b 08/12] lan cuoi updateDynPred chay (giay, dong ho ROS)
   /* [Luan van - M7a] UAV hang xom: quy dao lay mau (nav_msgs/Path, moi pose mang thoi diem tuyet doi), mot topic moi
      hang xom, danh sach lay tu tham so sdf_map/neighbors (rong = he mot UAV). */
   std::vector<ros::Subscriber> nb_subs_;

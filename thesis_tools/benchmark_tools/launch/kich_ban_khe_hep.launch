@@ -1,0 +1,50 @@
+<launch>
+  <!-- [Luan van - M7b 07/12] KICH BAN KHE HEP (thoang -> hep -> thoang): 3 UAV theo doi hinh tam giac canh 2 m
+       (nhu kich_ban_doi_hinh.launch) bay qua MOT khe hep trong buc tuong chan ngang giua bai trong 40 x 20 m.
+       Ban do: uav_simulator/map_generator/maps/KHE<W*10>.pcd sinh bang scripts/sinh_khe_hep.py
+       (mac dinh khe rong 1,6 m, dai 3 m theo x trong [-1,5; 1,5], tam y = 0, tuong cao 3,5 m; khong cot, khong vat can dong).
+       Tam giac can khe ~3 m moi lot nguyen hinh -> doi hinh buoc phai don lai roi gian ra sau khe.
+         xuat phat: trong tam (-17; 0) -> uav0 (-15,845; 0) | uav1 (-17,577; 1) | uav2 (-17,577; -1)
+         dich chung: trong tam ( 17; 0) -> uav0 ( 18,155; 0) | uav1 ( 16,423; 1) | uav2 ( 16,423; -1)
+       Duong trong tam dai 34 m; khe nam giua duong (x = 0), moi ben ~15 m bai thoang de doi hinh hinh thanh / phuc hoi. -->
+  <arg name="khe"        default="KHE16"/>
+  <arg name="tranh_nhau" default="true"/>
+  <arg name="out_csv"    default=""/>
+  <arg name="config"     default="GD"/>
+  <arg name="trial"      default="0"/>
+  <arg name="timeout"    default="70.0"/>
+  <arg name="chong_tre"  default="true"/>
+  <!-- nhan cho khop dong lenh cua m7b_thu_s1.sh, KHONG dung (kich ban khong co vat can dong) -->
+  <arg name="dyn_obs" default="0"/> <arg name="dyn_seed" default="-1"/>
+  <!-- [M7b] 0 = S0; > 0 trong so co dinh = S1; form_adapt true = S2 -->
+  <arg name="lambda_form" default="0.0"/>
+  <arg name="form_grad_check" default="false"/>
+  <arg name="form_adapt" default="false"/> <arg name="form_d_lo" default="0.4"/> <arg name="form_d_hi" default="1.2"/>
+  <arg name="form_giu_cuoi" default="false"/>   <!-- [M7b 07/12] xem uav_mot.xml -->
+  <arg name="chan_doan" default="false"/>   <!-- [M7b 08/12] -->
+  <arg name="form_nhin_truoc" default="false"/>   <!-- [M7b 08/12 b2] xem uav_mot.xml -->
+  <arg name="nb_cao" default="1.5"/>   <!-- [M7b 08/12] MAC DINH 1,5 cho moi kich ban nhieu UAV: tru hang xom cao 3 m -> cam bay chong tren/duoi (downwash ngoai thuc te); 0,267 = ket qua truoc 08/12 -->
+  <arg name="form_hoi_phuc" default="-1.0"/>   <!-- [M7b 08/12] xem uav_mot.xml -->
+  <!-- [M7b 08/12] MAC DINH TRUE cho kich ban nay: sau khe trong 5 m khong co diem nao -> cam bien khong phat -> du doan
+       hang xom dong bang (xem uav_mot.xml). Rung cot / trong nha khong bao gio gap (0 s tren 690 chuyen bay) nen giu false. -->
+  <arg name="may_rong" default="true"/>
+
+  <include file="$(find benchmark_tools)/launch/nhieu_uav.launch">
+    <arg name="map_file" value="$(find map_generator)/maps/$(arg khe).pcd"/>
+    <arg name="dyn_obs"  value="0"/>
+    <arg name="x0" value="-15.845"/> <arg name="y0" value="0.00"/>  <arg name="gx0" value="18.155"/> <arg name="gy0" value="0.00"/>
+    <arg name="x1" value="-17.577"/> <arg name="y1" value="1.00"/>  <arg name="gx1" value="16.423"/> <arg name="gy1" value="1.00"/>
+    <arg name="x2" value="-17.577"/> <arg name="y2" value="-1.00"/> <arg name="gx2" value="16.423"/> <arg name="gy2" value="-1.00"/>
+    <arg name="doi_hinh" value="1.155,0.0;-0.577,1.0;-0.577,-1.0"/>
+    <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
+    <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+    <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
+    <arg name="fs0" value="1.155,0.0"/>   <arg name="fn0" value="-0.577,1.0;-0.577,-1.0"/>
+    <arg name="fs1" value="-0.577,1.0"/>  <arg name="fn1" value="1.155,0.0;-0.577,-1.0"/>
+    <arg name="fs2" value="-0.577,-1.0"/> <arg name="fn2" value="1.155,0.0;-0.577,1.0"/>
+    <arg name="tranh_nhau" value="$(arg tranh_nhau)"/>
+    <arg name="out_csv" value="$(arg out_csv)"/> <arg name="config" value="$(arg config)"/>
+    <arg name="trial" value="$(arg trial)"/> <arg name="timeout" value="$(arg timeout)"/>
+    <arg name="chong_tre" value="$(arg chong_tre)"/>
+  </include>
+</launch>

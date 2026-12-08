@@ -81,9 +81,12 @@ void BsplineOptimizer::setParam(ros::NodeHandle& nh) {
      form_nb = "dx,dy;dx,dy;..." cua cac hang xom, CUNG THU TU voi sdf_map/neighbors. lambda_form <= 0 = tat. */
   nh.param("optimization/lambda_form", lambda_form_, 0.0);
   nh.param("optimization/form_grad_check", form_grad_check_, false);
+  nh.param("optimization/debug_terms", debug_terms_, false);   // [M7b 08/12 chan doan] false = nhu cu
   nh.param("optimization/form_adapt", form_adapt_, false);    // [Luan van - M7b S2]
   nh.param("optimization/form_d_lo", form_d_lo_, 0.4);
   nh.param("optimization/form_d_hi", form_d_hi_, 1.2);
+  nh.param("optimization/form_lookahead", form_lookahead_, false);   // [M7b 08/12 b2] false = nhu cu
+  nh.param("optimization/form_recover_rate", form_recover_rate_, -1.0);   // [M7b 08/12 hoi phuc] <= 0 = nhu cu
   if (lambda_form_ > 0.0 && form_adapt_)
     ROS_WARN("[M7b doi hinh] S2 trong so thich nghi: sigma tu 0 (d <= %.2f m) toi 1 (d >= %.2f m), d = min(tinh, dong)",
              form_d_lo_, form_d_hi_);
@@ -156,6 +159,7 @@ Eigen::MatrixXd BsplineOptimizer::BsplineOptimizeTraj(const Eigen::MatrixXd& poi
 }
 
 void BsplineOptimizer::optimize() {
+  const Eigen::MatrixXd ctrl_in = control_points_;   // [M7b 08/12 chan doan]
   /* initialize solver */
   iter_num_        = 0;
   min_cost_        = std::numeric_limits<double>::max();
@@ -232,6 +236,41 @@ void BsplineOptimizer::optimize() {
   }
 
   if (!(cost_function_ & GUIDE)) ROS_INFO_STREAM("iter num: " << iter_num_);
+  if (debug_terms_ && (cost_function_ & DYNAMIC) && !best_variable_.empty()) logTerms(ctrl_in);
+}
+
+/* [M7b 08/12 chan doan] Tai nghiem cuoi: voi tung thanh phan, tong lambda * dJ/dx tren cac diem dieu khien TU DO
+   ma x cuoi < x diem dau - 0,3 (doan LUI). Gradient > 0 = thanh phan do day diem ve phia x NHO (lui). In kem x cua
+   diem dieu khien ban dau (tu A*) va sau toi uu. Chi doc, khong doi nghiem. */
+void BsplineOptimizer::logTerms(const Eigen::MatrixXd& ctrl_in) {
+  std::vector<double> g;
+  double f = 0.0;
+  const int n = g_q_.size(), nfree = variable_num_ / dim_;
+  double fs = 0, fd = 0, ff = 0, fdy = 0, ffo = 0;
+  {  // gia tri tung thanh phan (mang gradient tam, khong dung)
+    combineCost(best_variable_, g, f);
+    vector<Eigen::Vector3d> tg(n);
+    calcSmoothnessCost(g_q_, fs, tg); calcDistanceCost(g_q_, fd, tg); calcFeasibilityCost(g_q_, ff, tg);
+    if (lambda9_ > 0.0) calcDynCost(g_q_, fdy, tg);
+    if (lambda_form_ > 0.0 && !form_nb_.empty()) calcFormationCost(g_q_, ffo, tg);
+  }
+  combineCost(best_variable_, g, f);   // dien g_q_ va gradient tung thanh phan tai nghiem cuoi
+  const double x0 = g_q_[0](0);
+  std::vector<int> lui;
+  for (int i = order_; i < order_ + nfree; ++i) if (g_q_[i](0) < x0 - 0.3) lui.push_back(i);
+  auto tong = [&](const vector<Eigen::Vector3d>& gr, double w) { double s = 0; for (int i : lui) s += w * gr[i](0); return s; };
+  const double wd = ((cost_function_ & DYNAMIC) && lambda9_ > 0.0 && dyn_scale_ > 0.0) ? lambda9_ * dyn_scale_ : 0.0;
+  std::ostringstream xs, xi;
+  xs.setf(std::ios::fixed); xs.precision(1); xi.setf(std::ios::fixed); xi.precision(1);
+  for (int i = 0; i < n; ++i) { xs << g_q_[i](0) << " "; xi << ctrl_in(i, 0) << " "; }
+  ROS_INFO("[chan doan] end %d | f: s %.3f d %.3f fe %.3f dyn %.4f form %.3f | doan lui %lu diem | luc x (>0 = lui): "
+           "s %+.3f d %+.3f fe %+.3f dyn %+.3f form %+.3f end %+.3f",
+           (cost_function_ & ENDPOINT) ? 1 : 0, lambda1_ * fs, lambda2_ * dist_scale_ * fd, lambda3_ * ff, wd * fdy,
+           lambda_form_ * ffo, (unsigned long)lui.size(), tong(g_smoothness_, lambda1_), tong(g_distance_, lambda2_ * dist_scale_),
+           tong(g_feasibility_, lambda3_), tong(g_dyn_, wd), tong(g_form_, lambda_form_),
+           (cost_function_ & ENDPOINT) ? tong(g_endpoint_, lambda4_) : 0.0);
+  ROS_INFO_STREAM("[chan doan] x ban dau: " << xi.str());
+  ROS_INFO_STREAM("[chan doan] x sau toi uu: " << xs.str());
 }
 
 void BsplineOptimizer::calcSmoothnessCost(const vector<Eigen::Vector3d>& q, double& cost,
@@ -357,6 +396,7 @@ void BsplineOptimizer::computeFormationWeights() {
   w_form_.assign(n_samp, std::vector<double>(form_nb_.size(), 1.0));
   double tong = 0.0;
   int dem = 0;
+  std::vector<double> d_own(n_samp, 1e9);   // [M7b 08/12 hoi phuc] khoang ho tho cua UAV nay tai tung mau
   for (int si = 0; si < n_samp; ++si) {
     const double t = double(si) * dyn_sample_dt_;
     const double s = t / bspline_interval_;
@@ -369,7 +409,15 @@ void BsplineOptimizer::computeFormationWeights() {
     Eigen::Vector3d p = Eigen::Vector3d::Zero();
     for (int j = 0; j < std::min(3, (int)control_points_.cols()); ++j)
       p(j) = b0 * control_points_(a, j) + b1 * control_points_(a + 1, j) + b2 * control_points_(a + 2, j) + b3 * control_points_(a + 3, j);
-    const double di = khoangCach(p, dyn_start_t_ + t);
+    double di = khoangCach(p, dyn_start_t_ + t);
+    if (form_recover_rate_ > 0.0) {   // [M7b 08/12 hoi phuc]
+      const double tho = di, ta = dyn_start_t_ + t;
+      for (const auto& h : form_hist_)
+        if (h.first < dyn_start_t_ - 1e-6) di = std::min(di, h.second + form_recover_rate_ * (ta - h.first));
+      for (int sj = 0; sj < si; ++sj)
+        if (d_own[sj] < 1e8) di = std::min(di, d_own[sj] + form_recover_rate_ * (t - double(sj) * dyn_sample_dt_));
+      d_own[si] = tho;
+    }
     for (size_t k = 0; k < form_nb_.size(); ++k) {
       Eigen::Vector3d pj;
       double dj = 1e9;
@@ -378,6 +426,21 @@ void BsplineOptimizer::computeFormationWeights() {
       tong += w_form_[si][k];
       ++dem;
     }
+  }
+  if (form_recover_rate_ > 0.0) {   // [M7b 08/12 hoi phuc] cap nhat lich su: bo phan bi ke hoach nay thay the + qua 6 s
+    std::vector<std::pair<double, double>> moi;
+    for (const auto& h : form_hist_)
+      if (h.first < dyn_start_t_ - 1e-6 && h.first > dyn_start_t_ - 6.0) moi.push_back(h);
+    for (int si = 0; si < n_samp; ++si)
+      if (d_own[si] < 1e8) moi.emplace_back(dyn_start_t_ + double(si) * dyn_sample_dt_, d_own[si]);
+    form_hist_.swap(moi);
+  }
+  if (form_lookahead_ && n_samp > 1) {   // [M7b 08/12 b2] min tu mau nay toi cuoi cua so (cac mau bo qua giu 1)
+    tong = 0.0;
+    for (size_t k = 0; k < form_nb_.size(); ++k)
+      for (int si = n_samp - 2; si >= 0; --si) w_form_[si][k] = std::min(w_form_[si][k], w_form_[si + 1][k]);
+    for (int si = 0; si < n_samp; ++si) for (size_t k = 0; k < form_nb_.size(); ++k) tong += w_form_[si][k];
+    dem = n_samp * (int)form_nb_.size();
   }
   ROS_INFO_THROTTLE(1.0, "[M7b S2] trong so doi hinh trung binh %.2f (%d mau)", dem ? tong / dem : 1.0, dem);
 }
