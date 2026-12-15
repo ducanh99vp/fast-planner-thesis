@@ -119,6 +119,7 @@ struct MappingParameters {
   double dyn_unc_max_;           // [CD2 13/11 huong 1] tran cua vung bat dinh moi phia (m)
   bool dyn_reflect_both_;        // [CD2 17/11 buoc 2] du doan phan xa thi GIU CA nhanh di thang (vat can dang re co the khong cham)
   bool dyn_unc_iso_;             // [CD2 17/11 buoc 2] true = vung bat dinh hinh TRON ban kinh e (moi huong nam ngang)
+  bool dyn_on_ground_;           // [M7 15/12] true = vat can dong co day cham san (<= 0,1 m) khong co khe ben duoi (dynPredDist)
   double dyn_bound_x_, dyn_bound_y_;   // [CD2 23/11] bien vung vat can cua obj_generator (nua be rong, m); <= 0 = du doan khong biet bien
   bool dyn_ct_;                  // [CD2 25/11] them nhanh du doan RE TIEP: vat can dang re thi giu toc do re hien tai
   double dyn_ct_wmin_;           // [CD2 25/11] toc do re toi thieu de tinh la dang re (rad/s)
@@ -225,6 +226,9 @@ public:
   /* [CD2 25/11 A] cho_toan_cuc = true: lop goi la A* duong toan cuc; neu dyn_ct_global_ = false thi bo cac muc re tiep */
   double dynPredMinDist(const Eigen::Vector3d& p, double t_abs, bool cho_toan_cuc = false) const;
   bool   dynPredUnc(int i, double t_abs, Eigen::Vector3d& u, double& e) const;   // [CD2 13/11 huong 1]
+  /* [M7 11/12] (b1) tat tam vung bat dinh cho MOT lan tim duong A* khan (node chay mot luong ros::spin nen bat/tat
+     quanh lan goi search la an toan); false = nhu cu */
+  void   setDynUncOff(bool b) { dyn_unc_off_ = b; }
   /* [Luan van - M7b] vi tri du doan cua UAV hang xom thu k (thu tu trong sdf_map/neighbors) tai t_abs; false = chua co */
   bool   neighborAt(int k, double t_abs, Eigen::Vector3d& c) const;
   /* [Luan van - M7b S2] nhu dynPredMinDist nhung BO cac UAV hang xom (chi vat can dong that) */
@@ -287,6 +291,7 @@ public:
 private:
   MappingParameters mp_;
   MappingData md_;
+  bool dyn_unc_off_ = false;   // [M7 11/12] (b1)
 
   template <typename F_get_val, typename F_set_val>
   void fillESDF(F_get_val f_get_val, F_set_val f_set_val, int start, int end, int dim);

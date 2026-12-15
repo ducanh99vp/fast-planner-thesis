@@ -36,6 +36,21 @@
   <!-- [M7 02/12] chong ke hoach phat tre: A* toan cuc toi da 0,1 s + bo ke hoach lam lenh nhay > 0,1 m / 0,3 m/s.
        false = dung nhu GD cua CD2 (moi ket qua S0/S1/S2 truoc 02/12 chay voi false). 03/12: mac dinh true cho M7. -->
   <arg name="chong_tre" default="true"/>
+  <arg name="kiem_tinh_T" default="-1.0"/>   <!-- [M7 11/12] (d') xem ben duoi -->
+  <arg name="khan_bo_bd" default="false"/>   <!-- [M7 11/12] (b1) xem ben duoi -->
+  <arg name="ne_luc_max" default="-1.0"/>   <!-- [M7 11/12] (a) gioi han luc, xem ben duoi -->
+  <arg name="giu_dau" default="false"/>   <!-- [M7 12/12] (i) xem ben duoi -->
+  <arg name="giu_dau_amax" default="4.0"/>   <!-- [M7 12/12] (i) tran |a| (m/s2), xem ben duoi -->
+  <arg name="giu_dau_amax_khan" default="-1.0"/>   <!-- [M7 15/12] (i) tran |a| khi khan cap, xem ben duoi; <= 0 = dung giu_dau_amax -->
+  <!-- [M7 15/12] tuong_that: nguong khoang cach THAT toi o chiem (m) ma MOI ke hoach phai giu (p3_post_wall, kiem ca duong cong;
+       sat hon thi giai lai lambda2 x2/x4/x8, khong dat thi giu ung vien xa nhat). 0.28 (HC28 CD2) chi hon nguong va cham 0,267
+       la 0,013 m, khong chua cho sai so bam (tv 0,02, sau ke hoach bi cat van toc 0,09-0,11; c15s1dk3bfic h6 cot 0,247).
+       0.28 = nhu cu -->
+  <arg name="tuong_that" default="0.28"/>
+  <!-- [M7 15/12] vc_cham_san: true = vat can dong co day cham san KHONG co khe ben duoi (sdf_map/dyn_on_ground) -> f_d, A*,
+       phep kiem 20 Hz khong coi "chui duoi day vat can" la loi thoat (truoc: f_d day thang xuong, S2 h13 chui duoi san).
+       false = nhu cu -->
+  <arg name="vc_cham_san" default="false"/>
 
   <!-- 1. Ten tuyet doi trong fast_planner_node -> ten tuong doi (ap cho moi node khai bao sau trong nhom) -->
   <remap from="/planning/bspline"              to="planning/bspline"/>
@@ -103,7 +118,7 @@
     <arg name="p3_check_margin"   value="0.3"/>
     <arg name="p3_tdyn"           value="3.0"/>
     <arg name="p3_post_margin"    value="0.35"/>
-    <arg name="p3_post_wall"      value="0.28"/>
+    <arg name="p3_post_wall"      value="$(arg tuong_that)"/>   <!-- [M7 15/12] truoc: 0.28 co dinh -->
     <arg name="p3_post_tol"       value="0.01"/>
     <arg name="p3_post_rescue"    value="true"/>
     <arg name="p3_post_wall_all"  value="true"/>
@@ -121,13 +136,30 @@
     <arg name="dyn_ct_global"     value="false"/>
     <arg name="shot_goal_zm"      value="0.05"/>
     <arg name="near_goal_check"   value="true"/>
-    <arg name="guide_max_time"    value="$(eval 0.1 if str(arg('chong_tre')).lower() == 'true' else -1.0)"/>   <!-- [M7 02/12] -->
-    <arg name="late_jump_tol"     value="$(eval 0.1 if str(arg('chong_tre')).lower() == 'true' else -1.0)"/>
+    <arg name="guide_max_time"    value="$(eval 0.1 if str(arg('chong_tre')).lower() in ('true', 'ne') else -1.0)"/>   <!-- [M7 02/12] -->
+    <arg name="late_jump_tol"     value="$(eval 0.1 if str(arg('chong_tre')).lower() in ('true', 'ne') else -1.0)"/>
   </include>
 
   <!-- [M7a buoc 3-4] Ban do cua UAV nay nghe quy dao hang xom (sdf_map/neighbors, doc trong SDFMap::initMap);
        node chuyen_quy_dao phat quy dao cua chinh UAV nay len swarm/traj cho cac UAV khac. -->
   <param name="fast_planner_node/sdf_map/neighbors" value="$(arg neighbors)"/>
+  <!-- [M7 11/12] chong_tre:=ne = chong tre + (a) giu ke hoach ne: chi xet tre > 0,05 s; quy dao cu sap sat vat can dong
+       (< p3_post_margin) ma ke hoach moi xa hon thi nhan du tre. true / false = nhu cu. -->
+  <param name="fast_planner_node/manager/late_min" value="$(eval 0.05 if str(arg('chong_tre')).lower() == 'ne' else 0.0)" type="double"/>
+  <param name="fast_planner_node/manager/late_keep_dodge" value="$(eval str(arg('chong_tre')).lower() == 'ne')" type="bool"/>
+  <!-- [M7 11/12] (d') kiem_tinh_T > 0: kiem tinh sau toi uu chi xet kiem_tinh_T giay dau quy dao; -1 = ca quy dao (nhu cu) -->
+  <param name="fast_planner_node/manager/static_check_T" value="$(arg kiem_tinh_T)" type="double"/>
+  <!-- [M7 11/12] (b1) khan_bo_bd true: khan cap ma A* het duong o moi bien -> thu them mot lan A* bo vung bat dinh (bien dyn_margin_em) -->
+  <param name="fast_planner_node/manager/khan_bo_bd" value="$(arg khan_bo_bd)" type="bool"/>
+  <!-- [M7 11/12] (a) ne_luc_max > 0 (dung kem chong_tre:=ne): chi giu ke hoach ne phat tre khi buoc nhay luc ngang |kv dv + m da| <= ne_luc_max N; -1 = khong gioi han -->
+  <param name="fast_planner_node/manager/late_dodge_fmax" value="$(arg ne_luc_max)" type="double"/>
+  <!-- [M7 12/12] (i) giu_dau true: gian thoi gian khong doi cac nut quyet dinh trang thai dau (het "banh coc van toc" khi lap lai
+       khan); neu |a| lon nhat cua quy dao > giu_dau_amax thi dung cach goc. false = nhu cu -->
+  <param name="fast_planner_node/manager/keep_start" value="$(arg giu_dau)" type="bool"/>
+  <param name="fast_planner_node/manager/keep_start_amax" value="$(arg giu_dau_amax)" type="double"/>
+  <!-- [M7 15/12] (i) tran theo ngu canh: khi khan cap (phep kiem 20 Hz bao quy dao dang bay sap cham, toi lan lap thanh cong
+       dau tien) dung giu_dau_amax_khan thay giu_dau_amax. <= 0 = dung giu_dau_amax cho moi truong hop (nhu cu) -->
+  <param name="fast_planner_node/manager/keep_start_amax_khan" value="$(arg giu_dau_amax_khan)" type="double"/>
   <param name="fast_planner_node/optimization/lambda_form"     value="$(arg lambda_form)" type="double"/>   <!-- [M7b] -->
   <param name="fast_planner_node/optimization/form_self"       value="$(arg form_self)" type="str"/>
   <param name="fast_planner_node/optimization/form_nb"         value="$(arg form_nb)" type="str"/>
@@ -138,6 +170,7 @@
   <param name="fast_planner_node/sdf_map/empty_cloud_pred" value="$(arg may_rong)" type="bool"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/optimization/form_lookahead" value="$(arg form_nhin_truoc)" type="bool"/>   <!-- [M7b 08/12 b2] -->
   <param name="fast_planner_node/sdf_map/nb_half_h" value="$(arg nb_cao)" type="double"/>   <!-- [M7b 08/12] -->
+  <param name="fast_planner_node/sdf_map/dyn_on_ground" value="$(arg vc_cham_san)" type="bool"/>   <!-- [M7 15/12] -->
   <param name="fast_planner_node/optimization/form_recover_rate" value="$(arg form_hoi_phuc)" type="double"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/optimization/form_d_lo"  value="$(arg form_d_lo)" type="double"/>
   <param name="fast_planner_node/optimization/form_d_hi"  value="$(arg form_d_hi)" type="double"/>

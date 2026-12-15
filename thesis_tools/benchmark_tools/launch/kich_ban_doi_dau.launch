@@ -19,6 +19,14 @@
   <arg name="trial"      default="0"/>
   <arg name="timeout"    default="60.0"/>
   <arg name="chong_tre"  default="true"/>   <!-- [M7 03/12: mac dinh true; ket qua truoc 02/12 chay false] -->
+  <arg name="kiem_tinh_T" default="-1.0"/>   <!-- [M7 11/12] (d') xem uav_mot.xml; -1 = nhu cu -->
+  <arg name="khan_bo_bd" default="false"/>   <!-- [M7 11/12] (b1) xem uav_mot.xml; false = nhu cu -->
+  <arg name="ne_luc_max" default="-1.0"/>   <!-- [M7 11/12] (a) gioi han luc, xem uav_mot.xml; -1 = nhu cu -->
+  <arg name="giu_dau" default="false"/>   <!-- [M7 12/12] (i) xem uav_mot.xml; false = nhu cu -->
+  <arg name="giu_dau_amax" default="4.0"/>   <!-- [M7 12/12] (i) tran |a| (m/s2), xem uav_mot.xml -->
+  <arg name="giu_dau_amax_khan" default="-1.0"/>   <!-- [M7 15/12] (i) tran |a| khi khan cap, xem uav_mot.xml; <= 0 = dung giu_dau_amax -->
+  <arg name="tuong_that" default="0.28"/>   <!-- [M7 15/12] nguong khoang cach THAT toi vat can tinh cho moi ke hoach (m), xem uav_mot.xml; 0.28 = nhu cu -->
+  <arg name="vc_cham_san" default="false"/>   <!-- [M7 15/12] vat can dong dung tren san, khong thoat qua mat day, xem uav_mot.xml; false = nhu cu -->
   <!-- [M7a 01/12] khong dat vat can dong trong 1,5 m quanh 6 diem dau / cuoi (dot dd2 hat 4: hop de len diem xuat phat uav0) -->
   <arg name="no_spawn"   default="-6.56,5.01,1.5;-2.94,-8.51,1.5;-9.70,-6.70,1.5;0.20,3.20,1.5;2.01,-3.56,1.5;-11.51,0.06,1.5"/>
 
@@ -32,5 +40,13 @@
     <arg name="out_csv" value="$(arg out_csv)"/> <arg name="config" value="$(arg config)"/>
     <arg name="trial" value="$(arg trial)"/> <arg name="timeout" value="$(arg timeout)"/>
     <arg name="chong_tre" value="$(arg chong_tre)"/>
+    <arg name="kiem_tinh_T" value="$(arg kiem_tinh_T)"/>
+    <arg name="khan_bo_bd" value="$(arg khan_bo_bd)"/>
+    <arg name="ne_luc_max" value="$(arg ne_luc_max)"/>
+    <arg name="giu_dau" value="$(arg giu_dau)"/>
+    <arg name="giu_dau_amax" value="$(arg giu_dau_amax)"/>
+    <arg name="giu_dau_amax_khan" value="$(arg giu_dau_amax_khan)"/>
+    <arg name="tuong_that" value="$(arg tuong_that)"/>
+    <arg name="vc_cham_san" value="$(arg vc_cham_san)"/>
   </include>
 </launch>

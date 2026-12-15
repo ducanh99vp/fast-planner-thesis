@@ -90,6 +90,35 @@ public:
      bay gio) lech lenh dang bay > late_jump_tol_ m hoac > late_vjump_tol_ m/s thi BO ke hoach (bao that bai -> FSM lap
      lai tu trang thai lenh tai bay gio + tre), toi da late_discard_max_ lan lien tiep roi nhan. late_jump_tol_ <= 0 = tat. */
   double late_jump_tol_ = -1.0, late_vjump_tol_ = 0.3;
+  /* [M7 11/12] (a) Chong tre bo nham ke hoach ne vat can dong. late_min_: chi coi la tre khi tre > late_min_ (s) (nhieu lan
+     BO chi tre 0,0005-0,02 s: nhay do gian thoi gian / khop bien, khong do tre). late_keep_dodge_: quy dao cu theo du doan
+     sat vat can dong < dyn_post_margin_ ma ke hoach moi xa hon -> NHAN du tre. 0 / false = nhu cu. */
+  double late_min_ = 0.0;
+  bool   late_keep_dodge_ = false;
+  /* [M7 11/12] (a) gioi han luc: chi GIU ke hoach ne khi buoc nhay luc ngang bo dieu khien phai tao luc chuyen,
+     |kv*dv + m*da| (ngang), <= late_dodge_fmax_ N. 7 dot rung cot: > 3 N -> 10/10 lan nghieng > 25 do; 1,5-2 N -> 2/81.
+     kv = vel_gain traj_server (3,4), m = khoi luong (0,98). <= 0 = khong gioi han (nhu (a) cu). */
+  double late_dodge_fmax_ = -1.0, late_dodge_kv_ = 3.4, late_dodge_mass_ = 0.98;
+  /* [M7 11/12] (d') Kiem tinh sau toi uu (staticOk, ho so tuong P3H / cuu tuong, kiem tuong moi ke hoach) chi xet
+     static_check_T_ giay dau quy dao. Vi pham tinh o DUOI ke hoach (S0 rung cot: trung vi 3,7 s, ~0,7 s truoc diem cuoi,
+     gan chan troi A* 4,5 m) khong bao gio duoc bay (0/123; ke hoach bi thay sau 0,15-1,3 s) nhung lam giam f_d / loai
+     ung vien ne vat can dong (S1 nhe h9: cot cach 3,1 s -> f_d x0 -> va VC22). <= 0 = ca quy dao (nhu cu). */
+  double static_check_T_ = -1.0;
+  /* [M7 11/12] (b1) Khan cap, A* ha bien toi dyn_margin_em_ van that bai: thu them mot lan A* TAT vung bat dinh
+     (tin du doan van toc deu) truoc khi roi ve bay quy dao cu da biet sap cham. false = nhu cu. */
+  bool khan_bo_bd_ = false;
+  /* [M7 12/12] (i) Giu trang thai dau khi gian thoi gian. reallocateTime (Fast-Planner goc) gian ca cac nhip nut dau khi
+     ke hoach vi pham van toc / gia toc o doan dau -> van toc dau ke hoach moi con 65-83 % van toc lenh. Lap lai khan
+     ~10 Hz cong don thanh "banh coc van toc" (c15s1dk3bf h15: 0,62 -> 0,25 m/s; h5: 0,55 -> 0,10): ca 3 lan cham VC
+     cua S1 nhe. true = gian thoi gian nhung khong doi u_1..u_5 (chap nhan vi pham o doan dau); neu |a| lon nhat cua
+     quy dao khi do > keep_start_amax_ (m/s2) thi dung lai cach goc. false = nhu cu. */
+  bool   keep_start_      = false;
+  double keep_start_amax_ = 4.0;
+  /* [M7 15/12] (i) tran theo ngu canh: khi khan_cap_ bat (phep kiem 20 Hz bao quy dao dang bay sap cham, giu toi lan lap
+     thanh cong dau tien) dung tran nay thay keep_start_amax_. Ly do: ke hoach mo dau chuoi ne khan can |a| 2,3-4,2 (tran 2,5
+     chan -> banh coc quay lai, c15s1dk3bfi25 h7), con 13/15 ke hoach (i) gay nghieng > 25 do o tran 4,0 la khong khan.
+     <= 0 = dung keep_start_amax_ cho moi truong hop (nhu cu). */
+  double keep_start_amax_khan_ = -1.0;
   /* [M7b 07/12] true = khi f_F bat, KHONG tha diem cuoi (ENDPOINT mem lambda4 0,01) luc A* chua toi dich tam: giu 3 diem
      dieu khien cuoi o trang thai A* da tim (phia truoc). Ly do: kich ban khe hep, sau khe f_F (lambda 0,5) keo diem
      cuoi cua UAV dau lui ve phia hai UAV sau -> ca doi cho nhau, tien-lui toi het gio. false = nhu cu. */

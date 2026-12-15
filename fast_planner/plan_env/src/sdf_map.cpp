@@ -91,6 +91,8 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
   node_.param("sdf_map/dyn_unc_acc", mp_.dyn_unc_acc_, -1.0);        // [CD2 13/11 huong 1] <= 0 = tat
   node_.param("sdf_map/dyn_unc_max", mp_.dyn_unc_max_, 0.5);         // [CD2 13/11 huong 1]
   node_.param("sdf_map/dyn_unc_iso", mp_.dyn_unc_iso_, false);       // [CD2 17/11 buoc 2]
+  node_.param("sdf_map/dyn_on_ground", mp_.dyn_on_ground_, false);   // [M7 15/12] vat can dong dung tren san
+  if (mp_.dyn_on_ground_) ROS_WARN("[M7 san] vat can dong day <= 0.1 m coi la dung tren san: khong thoat qua mat day");
   node_.param("sdf_map/dyn_reflect_both", mp_.dyn_reflect_both_, false);   // [CD2 17/11 buoc 2]
   if (mp_.dyn_reflect_both_) ROS_WARN("[CD2 hai nhanh] du doan phan xa o vat can tinh: giu ca nhanh di thang");
   node_.param("sdf_map/dyn_ct", mp_.dyn_ct_, false);                 // [CD2 25/11] nhanh re tiep
@@ -1212,6 +1214,7 @@ bool SDFMap::dynPredAt(int i, double t_abs, Eigen::Vector3d& c, Eigen::Vector3d&
    Huong lay tu chinh duong du doan tai thoi diem do (sau phan xa huong co the da doi); doan do dung yen thi lay
    huong van toc ban dau; vat can chua tung chuyen dong -> khong keo dai (khong biet huong). */
 bool SDFMap::dynPredUnc(int i, double t_abs, Eigen::Vector3d& u, double& e) const {
+  if (dyn_unc_off_) return false;   // [M7 11/12] (b1) dang tat tam cho A* khan
   if (mp_.dyn_unc_acc_ <= 0.0 || mp_.dyn_unc_max_ <= 0.0) return false;
   if (i < 0 || i >= (int)dyn_pred_.size()) return false;
   if (dyn_pred_[i].nb) return false;   // [Luan van - M7a] UAV hang xom: quy dao biet truoc, khong vung bat dinh
@@ -1245,6 +1248,14 @@ double SDFMap::dynPredDist(int i, const Eigen::Vector3d& p, double t_abs, Eigen:
   Eigen::Vector3d c, h;
   int type;
   if (!dynPredAt(i, t_abs, c, h, type)) return 1e9;
+  /* [M7 15/12] Vat can dung tren san thi ben duoi khong co khe. Truoc day hop co mat day o z = 0: UAV bay thap (z 0,5)
+     cat sau vao hinh chieu da no (nua canh + e toi 0,8 m) thi mat gan nhat la MAT DAY -> gradient f_d chi thang xuong ->
+     quy dao chui duoi san (CD3 S2 h13, CD2 g4 h33; CD2 P2 z -1,73). Keo day hop xuong 50 m, giu nguyen mat tren: khoang
+     cach / gradient chi con huong ngang hoac len qua dinh. Khong ap cho UAV hang xom (nb). */
+  if (mp_.dyn_on_ground_ && !dyn_pred_[i].nb && c(2) - h(2) <= 0.1) {
+    c(2) -= 25.0;
+    h(2) += 25.0;
+  }
   Eigen::Vector3d d = p - c;
   Eigen::Vector3d un;
   double          en;

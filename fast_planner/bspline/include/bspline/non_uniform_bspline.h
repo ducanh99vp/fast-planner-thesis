@@ -50,6 +50,7 @@ private:
   Eigen::MatrixXd getDerivativeControlPoints();
 
   double limit_vel_, limit_acc_, limit_ratio_;  // physical limits and time adjustment ratio
+  bool   keep_start_ = false;  // [M7 12/12] (i) reallocateTime khong doi cac nhip u_1..u_5 (xem setKeepStart)
 
 public:
   NonUniformBspline() {}
@@ -89,6 +90,10 @@ public:
   double checkRatio();
   void   lengthenTime(const double& ratio);
   bool   reallocateTime(bool show = false);
+  /* [M7 12/12] (i) true: reallocateTime BO QUA vi pham ma phep gian se doi cac nhip u_1..u_5 - voi B-spline bac 3 day la
+     cac nut duy nhat quyet dinh p, v, a tai diem dau. Ban goc gian ca chung -> van toc / gia toc dau bi thu nho, ke hoach
+     moi khong noi tiep trang thai lenh hien tai. Mac dinh false = nhu goc. */
+  void   setKeepStart(bool b) { keep_start_ = b; }
 
   /* for performance evaluation */
 

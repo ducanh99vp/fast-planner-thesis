@@ -236,6 +236,7 @@ bool NonUniformBspline::reallocateTime(bool show) {
 
       fea = false;
       if (show) cout << "[Realloc]: Infeasible vel " << i << " :" << vel.transpose() << endl;
+      if (keep_start_ && i + 2 <= 2 * p_ - 1) continue;   // [M7 12/12] (i) phep gian se doi u_(i+2) nam trong u_1..u_5
 
       max_vel = -1.0;
       for (int j = 0; j < dimension; ++j) {
@@ -276,6 +277,7 @@ bool NonUniformBspline::reallocateTime(bool show) {
 
       fea = false;
       if (show) cout << "[Realloc]: Infeasible acc " << i << " :" << acc.transpose() << endl;
+      if (keep_start_ && i + 3 <= 2 * p_ - 1) continue;   // [M7 12/12] (i) gom ca nhanh i == 1, 2 (gian u_2..u_5)
 
       max_acc = -1.0;
       for (int j = 0; j < dimension; ++j) {
