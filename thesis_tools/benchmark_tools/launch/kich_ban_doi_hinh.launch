@@ -27,6 +27,7 @@
   <arg name="tuong_that" default="0.28"/>   <!-- [M7 15/12] nguong khoang cach THAT toi vat can tinh cho moi ke hoach (m), xem uav_mot.xml; 0.28 = nhu cu -->
   <arg name="vc_cham_san" default="false"/>   <!-- [M7 15/12] vat can dong dung tren san, khong thoat qua mat day, xem uav_mot.xml; false = nhu cu -->
   <arg name="dich_tam_mep" default="-1.0"/>   <!-- [M7 16/12] dich tam cach mep ban do (m), xem uav_mot.xml; -1 = nhu cu -->
+  <arg name="san_ao_khap" default="false"/>   <!-- [M7 16/12] san ao khap ban do khi doc, xem uav_mot.xml; false = nhu cu -->
   <!-- [M7b] so hang giu doi hinh: 0 = S0 (tat); > 0 trong so co dinh = S1 -->
   <arg name="lambda_form" default="0.0"/>
   <arg name="form_grad_check" default="false"/>
@@ -64,5 +65,6 @@
     <arg name="tuong_that" value="$(arg tuong_that)"/>
     <arg name="vc_cham_san" value="$(arg vc_cham_san)"/>
     <arg name="dich_tam_mep" value="$(arg dich_tam_mep)"/>
+    <arg name="san_ao_khap" value="$(arg san_ao_khap)"/>
   </include>
 </launch>

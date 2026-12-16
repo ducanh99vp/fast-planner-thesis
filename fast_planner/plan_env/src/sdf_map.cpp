@@ -80,6 +80,7 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
      khong gian trong va planner ra lenh bay la la mat dat (do duoc: z trung
      binh 0.07 m tren ca chuyen). Gia tri rat am = tat, giu hanh vi cu. */
   node_.param("sdf_map/virtual_floor_height", mp_.virtual_floor_height_, -1e5);
+  node_.param("sdf_map/virtual_floor_global", mp_.virtual_floor_global_, false);   // [M7 16/12] san ao khap ban do
   /* [CD2] P2: vet quet vat can dong. T < 0 = tat, ban do giu nguyen nhu P0.
      inflate < 0 = dung lai obstacles_inflation_ cua vat can tinh. */
   node_.param("sdf_map/dyn_sweep_T", mp_.dyn_sweep_T_, -1.0);
@@ -143,6 +144,19 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
   cout << "thresh log: " << mp_.min_occupancy_log_ << endl;
 
   for (int i = 0; i < 3; ++i) mp_.map_voxel_num_(i) = ceil(mp_.map_size_(i) / mp_.resolution_);
+
+  /* [M7 16/12] San ao truoc day chi duoc ve (applyVirtualBounds) va chi vao ESDF ben trong local_bound_ = hop bao cac
+     diem cam bien + vi tri UAV. Bai trong (khong cot trong 5 m phia truoc) thi hop dung ngay sau UAV: phia truoc khong
+     co san, ESDF giu gia tri khoi tao 10000 -> bo toi uu keo dai da ha xuyen san, phep kiem 20 Hz cung khong thay (CD3
+     S0 h9: ke hoach z -0,19, UAV xuong 0,024 m). San ao la mat phang biet truoc nen tinh thang khi doc: o z <= floor_id
+     la chiem; khoang cach = (k - floor_id) * res, dung bang gia tri ESDF ra khi san nam trong hop (o 9: 0, o 10: 0,1,
+     o 8: -0,1). Viec ve san trong hop (applyVirtualBounds) giu nguyen. */
+  if (mp_.virtual_floor_global_ && mp_.virtual_floor_height_ > mp_.map_origin_(2)) {
+    mp_.virtual_floor_id_ = floor((mp_.virtual_floor_height_ - mp_.map_origin_(2)) * mp_.resolution_inv_);
+    mp_.virtual_floor_id_ = min(max(mp_.virtual_floor_id_, 0), mp_.map_voxel_num_(2) - 1);
+    ROS_WARN("[M7 san ao] san ao khap ban do: o z <= %d (z < %.2f m) la chiem khi doc ban do", mp_.virtual_floor_id_,
+             mp_.map_origin_(2) + (mp_.virtual_floor_id_ + 1) * mp_.resolution_);
+  }
 
   mp_.map_min_boundary_ = mp_.map_origin_;
   mp_.map_max_boundary_ = mp_.map_origin_ + mp_.map_size_;
@@ -883,6 +897,7 @@ bool SDFMap::nearRealOccupied(const Eigen::Vector3d& pos, double r) {
   posToIndex(pos + Eigen::Vector3d(r, r, r), hi);
   boundIndex(lo);
   boundIndex(hi);
+  if (mp_.virtual_floor_id_ >= 0 && lo(2) <= mp_.virtual_floor_id_) return true;   // [M7 16/12] san ao khap noi
   for (int x = lo(0); x <= hi(0); ++x)
     for (int y = lo(1); y <= hi(1); ++y)
       for (int z = lo(2); z <= hi(2); ++z) {

@@ -108,6 +108,10 @@ struct MappingParameters {
   /* visualization and computation time display */
   double esdf_slice_height_, visualization_truncate_height_, virtual_ceil_height_, ground_height_;
   double virtual_floor_height_;   // [CD2] san ao, doi xung voi tran ao
+  /* [M7 16/12] virtual_floor_global_ = true: san ao co o MOI noi khi DOC ban do (getDistance, getInflateOccupancy,
+     nearRealOccupied), khong chi trong hop da ve. virtual_floor_id_ = chi so z cua lop san tren cung; -1 = tat. */
+  bool virtual_floor_global_ = false;
+  int  virtual_floor_id_     = -1;
   double dyn_sweep_T_;           // [CD2] P2: chan troi vet quet (s); < 0 = tat
   double dyn_sweep_inflate_;     // [CD2] P2: no them quanh vat can dong (m)
   bool dyn_reflect_;             // [CD2 25/10] du doan biet tuong: duong du doan cham vat can tinh thi phan xa
@@ -408,13 +412,17 @@ inline double SDFMap::getDistance(const Eigen::Vector3d& pos) {
   posToIndex(pos, id);
   boundIndex(id);
 
-  return md_.distance_buffer_all_[toAddress(id)];
+  const double d = md_.distance_buffer_all_[toAddress(id)];
+  if (mp_.virtual_floor_id_ < 0) return d;
+  return std::min(d, (id(2) - mp_.virtual_floor_id_) * mp_.resolution_);   // [M7 16/12] san ao khap noi
 }
 
 inline double SDFMap::getDistance(const Eigen::Vector3i& id) {
   Eigen::Vector3i id1 = id;
   boundIndex(id1);
-  return md_.distance_buffer_all_[toAddress(id1)];
+  const double d = md_.distance_buffer_all_[toAddress(id1)];
+  if (mp_.virtual_floor_id_ < 0) return d;
+  return std::min(d, (id1(2) - mp_.virtual_floor_id_) * mp_.resolution_);   // [M7 16/12] san ao khap noi
 }
 
 inline bool SDFMap::isUnknown(const Eigen::Vector3i& id) {
@@ -540,6 +548,7 @@ inline int SDFMap::getInflateOccupancy(Eigen::Vector3d pos) {
   Eigen::Vector3i id;
   posToIndex(pos, id);
 
+  if (mp_.virtual_floor_id_ >= 0 && id(2) <= mp_.virtual_floor_id_) return 1;   // [M7 16/12] san ao khap noi
   return int(md_.occupancy_buffer_inflate_[toAddress(id)]);
 }
 
