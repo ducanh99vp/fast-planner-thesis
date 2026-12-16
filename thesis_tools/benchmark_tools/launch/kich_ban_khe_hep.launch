@@ -22,6 +22,7 @@
   <arg name="giu_dau_amax_khan" default="-1.0"/>   <!-- [M7 15/12] (i) tran |a| khi khan cap, xem uav_mot.xml; <= 0 = dung giu_dau_amax -->
   <arg name="tuong_that" default="0.28"/>   <!-- [M7 15/12] nguong khoang cach THAT toi vat can tinh cho moi ke hoach (m), xem uav_mot.xml; 0.28 = nhu cu -->
   <arg name="vc_cham_san" default="false"/>   <!-- [M7 15/12] vat can dong dung tren san, khong thoat qua mat day, xem uav_mot.xml; false = nhu cu -->
+  <arg name="dich_tam_mep" default="-1.0"/>   <!-- [M7 16/12] dich tam cach mep ban do (m), xem uav_mot.xml; -1 = nhu cu -->
   <!-- nhan cho khop dong lenh cua m7b_thu_s1.sh, KHONG dung (kich ban khong co vat can dong) -->
   <arg name="dyn_obs" default="0"/> <arg name="dyn_seed" default="-1"/>
   <!-- [M7b] 0 = S0; > 0 trong so co dinh = S1; form_adapt true = S2 -->
@@ -62,5 +63,6 @@
     <arg name="giu_dau_amax_khan" value="$(arg giu_dau_amax_khan)"/>
     <arg name="tuong_that" value="$(arg tuong_that)"/>
     <arg name="vc_cham_san" value="$(arg vc_cham_san)"/>
+    <arg name="dich_tam_mep" value="$(arg dich_tam_mep)"/>
   </include>
 </launch>

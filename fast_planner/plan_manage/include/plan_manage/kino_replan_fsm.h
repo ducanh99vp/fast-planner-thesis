@@ -136,6 +136,10 @@ private:
   double goal_dyn_T_ = 0.0, goal_dyn_occ_ = 0.5, goal_dyn_free_ = 0.7, goal_dyn_range_ = 5.0;
   double goalDynClear(const Eigen::Vector3d& p);
   bool   findDynSafeGoal(const Eigen::Vector3d& gc, Eigen::Vector3d& goal);
+  /* [M7 16/12] goal_tmp_edge_ > 0: dich tam (findDynSafeGoal, vong "change goal") phai nam trong ban do va cach mep x/y
+     >= goal_tmp_edge_ (m). <= 0 = nhu cu (khong kiem). */
+  double goal_tmp_edge_ = -1.0;
+  bool   goalInMap(const Eigen::Vector3d& p);
   FSM_EXEC_STATE exec_state_;
 
   Eigen::Vector3d odom_pos_, odom_vel_;  // odometry state

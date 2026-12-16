@@ -52,6 +52,8 @@ void KinoReplanFSM::init(ros::NodeHandle& nh) {
   nh.param("fsm/goal_dyn_occ", goal_dyn_occ_, 0.5);
   nh.param("fsm/goal_dyn_free", goal_dyn_free_, 0.7);
   nh.param("fsm/goal_dyn_range", goal_dyn_range_, 5.0);
+  nh.param("fsm/goal_tmp_edge", goal_tmp_edge_, -1.0);   // [M7 16/12] dich tam cach mep ban do; <= 0 = nhu cu
+  if (goal_tmp_edge_ > 0.0) ROS_WARN("[M7 mep] dich tam phai cach mep ban do >= %.2f m", goal_tmp_edge_);
   nh.param("fsm/guide_dist", guide_dist_, 6.0);         // [CD1] > search/horizon: A* dung o chan troi, diem cuoi mem nhu ban goc
   nh.param("fsm/guide_vel", guide_vel_, 1.0);           // [CD1]
   nh.param("fsm/guide_hidden_r", guide_hidden_r_, 2.5); // [CD1]
@@ -416,6 +418,7 @@ bool KinoReplanFSM::findDynSafeGoal(const Eigen::Vector3d& gc, Eigen::Vector3d& 
     for (double theta = -90; theta <= 270; theta += 30)
       for (double nz = 0.3; nz >= -0.3 - 1e-6; nz -= 0.3) {
         Eigen::Vector3d p(gc(0) + r * cos(theta / 57.3), gc(1) + r * sin(theta / 57.3), gc(2) + nz);   // evaluateCoarseEDT can tham chieu khong const
+        if (!goalInMap(p)) continue;   // [M7 16/12]
         const double ds = edt_env->evaluateCoarseEDT(p, -1.0);
         if (ds <= 0.5) continue;
         const double dd = goalDynClear(p);
@@ -428,6 +431,20 @@ bool KinoReplanFSM::findDynSafeGoal(const Eigen::Vector3d& gc, Eigen::Vector3d& 
     if (best > 0.0) return true;
   }
   return false;
+}
+
+/* [M7 16/12] Dich tam trong ban do, cach mep x/y >= goal_tmp_edge_. Ly do: evaluateCoarseEDT kep chi so vao mep
+   (boundIndex) nen diem NGOAI ban do co ESDF nhu o mep -> trong nhu trong. CD3 doi dau dd5 TN h10: dich tam
+   (-2,94; -10,51) ngoai mep y = -10 0,51 m, UAV toi do roi ket 10 s (A* toan cuc coi ngoai ban do la chan, shot
+   ra ngoai ban do bi loai -> NO_PATH ~100 lan/s). Cung ly do nhu keo dich nguoi dung vao trong (waypointCallback,
+   CD2 30/10, cach mep 1 m). */
+bool KinoReplanFSM::goalInMap(const Eigen::Vector3d& p) {
+  if (goal_tmp_edge_ <= 0.0) return true;
+  Eigen::Vector3d ori, size;
+  planner_manager_->edt_environment_->sdf_map_->getRegion(ori, size);
+  for (int i = 0; i < 2; ++i)
+    if (p(i) < ori(i) + goal_tmp_edge_ || p(i) > ori(i) + size(i) - goal_tmp_edge_) return false;
+  return true;
 }
 
 void KinoReplanFSM::checkCollisionCallback(const ros::TimerEvent& e) {
@@ -486,6 +503,7 @@ void KinoReplanFSM::checkCollisionCallback(const ros::TimerEvent& e) {
             new_z = gc(2) + nz;
 
             Eigen::Vector3d new_pt(new_x, new_y, new_z);
+            if (!goalInMap(new_pt)) continue;   // [M7 16/12]
             dist = planner_manager_->pp_.dynamic_ ?
                 edt_env->evaluateCoarseEDT(new_pt, /* time to program start+ */ info->duration_) :
                 edt_env->evaluateCoarseEDT(new_pt, -1.0);
