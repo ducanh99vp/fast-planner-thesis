@@ -85,11 +85,14 @@ void BsplineOptimizer::setParam(ros::NodeHandle& nh) {
   nh.param("optimization/form_adapt", form_adapt_, false);    // [Luan van - M7b S2]
   nh.param("optimization/form_d_lo", form_d_lo_, 0.4);
   nh.param("optimization/form_d_hi", form_d_hi_, 1.2);
+  nh.param("optimization/form_static_only", form_static_only_, false);   // [M7b 21/12] false = nhu cu
   nh.param("optimization/form_lookahead", form_lookahead_, false);   // [M7b 08/12 b2] false = nhu cu
   nh.param("optimization/form_recover_rate", form_recover_rate_, -1.0);   // [M7b 08/12 hoi phuc] <= 0 = nhu cu
   if (lambda_form_ > 0.0 && form_adapt_)
     ROS_WARN("[M7b doi hinh] S2 trong so thich nghi: sigma tu 0 (d <= %.2f m) toi 1 (d >= %.2f m), d = min(tinh, dong)",
              form_d_lo_, form_d_hi_);
+  if (lambda_form_ > 0.0 && form_adapt_ && form_static_only_)   // [M7b 21/12]
+    ROS_WARN("[M7b doi hinh] S2 CHI ESDF: d = khoang cach toi vat can tinh, bo vat can dong");
   {
     std::string s_self, s_nb;
     nh.param("optimization/form_self", s_self, std::string(""));
@@ -387,7 +390,7 @@ void BsplineOptimizer::computeFormationWeights() {
     double d;
     Eigen::Vector3d g;
     edt_environment_->evaluateEDTWithGrad(x, -1.0, d, g);
-    return std::min(d, mp->dynPredMinDistObs(x, t_abs));
+    return form_static_only_ ? d : std::min(d, mp->dynPredMinDistObs(x, t_abs));   // [M7b 21/12] chi ESDF
   };
   auto sigma = [&](double d) {
     const double s = std::max(0.0, std::min(1.0, (d - form_d_lo_) / std::max(1e-6, form_d_hi_ - form_d_lo_)));

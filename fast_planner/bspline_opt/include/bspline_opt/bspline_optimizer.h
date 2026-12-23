@@ -161,6 +161,7 @@ private:
      (S1): moi trong so = 1. */
   bool   form_adapt_ = false;
   double form_d_lo_ = 0.4, form_d_hi_ = 1.2;
+  bool   form_static_only_ = false;   // [M7b 21/12] true = S2 chi dung ESDF (nhu lo trinh), bo khoang cach toi vat can dong
   /* [M7b 08/12 b2] true = trong so NHIN TRUOC: w tai moi mau = min cua w cac mau tu do toi het cua so (3 s) -> doi hinh
      nha ra NGAY khi lan hep xuat hien trong cua so, khong doi toi luc UAV vao toi noi. false = nhu cu (tung mau). */
   bool   form_lookahead_ = false;

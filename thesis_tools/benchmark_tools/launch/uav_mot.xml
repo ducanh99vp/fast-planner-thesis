@@ -29,6 +29,7 @@
   <arg name="form_hoi_phuc" default="-1.0"/>   <!-- [M7b 08/12] toc do tang khoang ho toi da sau cho hep (m/s), <= 0 = tat (optimization/form_recover_rate) -->
   <arg name="nb_cao" default="0.267"/>   <!-- [M7b 08/12] nua cao tru hang xom (sdf_map/nb_half_h); 0,267 = nhu cu; lon hon = cam bay chong -->
   <arg name="form_nhin_truoc" default="false"/>   <!-- [M7b 08/12 b2] trong so S2 nhin truoc (optimization/form_lookahead) -->
+  <arg name="form_chi_esdf" default="false"/>   <!-- [M7b 21/12] true = S2 chi dung ESDF, bo vat can dong (optimization/form_static_only) -->
   <arg name="may_rong" default="false"/>   <!-- [M7b 08/12] true = dam may rong van lam moi du doan (sdf_map/empty_cloud_pred) -->
   <arg name="chan_doan" default="false"/>   <!-- [M7b 08/12] true = in luc tung thanh phan (optimization/debug_terms) -->
   <arg name="form_d_lo"  default="0.4"/>
@@ -177,6 +178,7 @@
   <param name="fast_planner_node/optimization/debug_terms" value="$(arg chan_doan)" type="bool"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/sdf_map/empty_cloud_pred" value="$(arg may_rong)" type="bool"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/optimization/form_lookahead" value="$(arg form_nhin_truoc)" type="bool"/>   <!-- [M7b 08/12 b2] -->
+  <param name="fast_planner_node/optimization/form_static_only" value="$(arg form_chi_esdf)" type="bool"/>   <!-- [M7b 21/12] -->
   <param name="fast_planner_node/sdf_map/nb_half_h" value="$(arg nb_cao)" type="double"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/sdf_map/dyn_on_ground" value="$(arg vc_cham_san)" type="bool"/>   <!-- [M7 15/12] -->
   <param name="fast_planner_node/fsm/goal_tmp_edge" value="$(arg dich_tam_mep)" type="double"/>   <!-- [M7 16/12] -->

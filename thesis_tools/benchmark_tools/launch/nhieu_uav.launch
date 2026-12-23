@@ -59,6 +59,7 @@
   <arg name="chan_doan" default="false"/>   <!-- [M7b 08/12] -->
   <arg name="may_rong" default="false"/>   <!-- [M7b 08/12] xem uav_mot.xml -->
   <arg name="form_nhin_truoc" default="false"/>   <!-- [M7b 08/12 b2] xem uav_mot.xml -->
+  <arg name="form_chi_esdf" default="false"/>   <!-- [M7b 21/12] xem uav_mot.xml -->
   <arg name="nb_cao" default="1.5"/>   <!-- [M7b 08/12] MAC DINH 1,5 cho moi kich ban nhieu UAV: tru hang xom cao 3 m -> cam bay chong tren/duoi (downwash ngoai thuc te); 0,267 = ket qua truoc 08/12 -->
   <arg name="form_hoi_phuc" default="-1.0"/>   <!-- [M7b 08/12] xem uav_mot.xml -->
   <arg name="fs0" default=""/> <arg name="fn0" default=""/>
@@ -158,6 +159,7 @@
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
+      <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
       <arg name="form_self" value="$(arg fs0)"/> <arg name="form_nb" value="$(arg fn0)"/>
     </include>
   </group>
@@ -171,6 +173,7 @@
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
+      <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
       <arg name="form_self" value="$(arg fs1)"/> <arg name="form_nb" value="$(arg fn1)"/>
     </include>
   </group>
@@ -184,6 +187,7 @@
       <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
+      <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
       <arg name="form_self" value="$(arg fs2)"/> <arg name="form_nb" value="$(arg fn2)"/>
     </include>
   </group>
