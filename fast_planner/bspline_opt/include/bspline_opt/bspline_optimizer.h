@@ -60,6 +60,7 @@ public:
   bool            formationOn() const { return lambda_form_ > 0.0 && !form_nb_.empty(); }   // [M7b 07/12] f_F dang bat
   void            setDynScale(double s) { dyn_scale_ = s; }              // [CD2 P3] giam f_d khi pham khoang ho tinh
   void            setDistScale(double s) { dist_scale_ = s; }            // [CD2 26/11] tang lambda2 khi sat tuong that
+  void            setFormScale(double s) { form_scale_ = s; }            // [M7 23/12 han che 15] 0 = tat f_F cho ung vien cuu
   double          lambdaDyn() const { return lambda9_; }
   Eigen::MatrixXd BsplineOptimizeTraj(const Eigen::MatrixXd& points, const double& ts,
                                       const int& cost_function, int max_num_id, int max_time_id);
@@ -139,6 +140,7 @@ private:
   double lambda9_ = 0.0, dist_dyn0_ = 0.5, dyn_margin_rate_ = 0.0, t_dyn_max_ = 1.5, dyn_sample_dt_ = 0.1;
   double dyn_start_t_ = 0.0, dyn_scale_ = 1.0;
   double dist_scale_ = 1.0;   // [CD2 26/11] he so nhan lambda2 (khoang cach tinh)
+  double form_scale_ = 1.0;   // [M7 23/12 han che 15] he so nhan lambda_form_: 1 = nhu cu, 0 = ung vien tat doi hinh (planner_manager)
   void calcDynCost(const vector<Eigen::Vector3d>& q, double& cost, vector<Eigen::Vector3d>& gradient);
   /* [Luan van - M7b] f_F GIU DOI HINH: lay mau doc duong cong nhu f_d (moi dyn_sample_dt_ toi t_dyn_max_), phat
      w_samp * ||(p_i(t) - p_j(t))_xy - (delta_i - delta_j)||^2 voi moi UAV hang xom j (vi tri lay tu quy dao no da
@@ -173,6 +175,16 @@ private:
   double form_recover_rate_ = -1.0;
   std::vector<std::pair<double, double>> form_hist_;   // (t tuyet doi, khoang ho cua UAV nay)
   std::vector<std::vector<double>> w_form_;   // [mau][hang xom]
+  /* [M7 26/12] TRANH HUONG CO UAV: tai moi mau, cho doi hinh keo UAV ve p* = trung binh (trong so w) cua p_j + delta_i -
+     delta_j. Doan thang p -> p* di ngang gan mot UAV khac (khoang cach ngang d, chi tinh khi dang lai gan no) thi moi
+     trong so cua mau do nhan smoothstep((d - form_uav_lo_) / (form_uav_hi_ - form_uav_lo_)). Ly do: hai UAV doi ben khi ne
+     roi bi doi hinh keo cat nhau (5 UAV S2 hat 11, cach 0,33 m). false = nhu cu. */
+  bool   form_avoid_uav_ = false;
+  double form_uav_lo_ = 0.8, form_uav_hi_ = 1.4;
+  /* [M7 26/12] CHI MOT CHIEC NHUONG: chi xet UAV co so hieu NHO hon (hang xom thu k < form_rank_; form_nb_ xep theo so
+     hieu tang dan, bo chinh no). Ca hai cung nhuong thi khong chiec nao ve cho (thu ep: e_F 1,97 -> 3,02 m). So hieu lay
+     tu namespace /uav<i>; -1 = moi UAV deu nhuong. */
+  int    form_rank_ = -1;
   void computeFormationWeights();
 
   int                 variable_num_;   // optimization variables

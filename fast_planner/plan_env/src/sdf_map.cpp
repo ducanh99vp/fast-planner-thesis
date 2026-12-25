@@ -86,6 +86,8 @@ void SDFMap::initMap(ros::NodeHandle& nh) {
   node_.param("sdf_map/dyn_sweep_T", mp_.dyn_sweep_T_, -1.0);
   node_.param("sdf_map/dyn_sweep_inflate", mp_.dyn_sweep_inflate_, -1.0);
   node_.param("sdf_map/dyn_reflect", mp_.dyn_reflect_, false);   // [CD2 25/10] false = thang (nhu P2)
+  node_.param("sdf_map/dyn_static_full", mp_.dyn_static_full_, false);   // [M7 24/12] false = nhu cu
+  if (mp_.dyn_static_full_) ROS_WARN("[M7 va cot] du doan va vat can tinh: xet ca chieu cao than vat can");
   node_.param("sdf_map/dyn_pred_T", mp_.dyn_pred_T_, -1.0);      // [CD2 P3] <= 0 = tat
   node_.param("sdf_map/empty_cloud_pred", mp_.empty_cloud_pred_, false);   // [M7b 08/12] false = nhu cu
   node_.param("sdf_map/dyn_pred_pair", mp_.dyn_pred_pair_, false);   // [CD2 P3 26/10]
@@ -953,14 +955,47 @@ bool SDFMap::dodgePoint(const Eigen::Vector3d& p, const Eigen::Vector3d& goal, d
   return found;
 }
 
+bool SDFMap::columnHitsStatic(int ix, int iy, int iz0, int iz1) {   // [M7 24/12]
+  if (ix < 0 || iy < 0 || ix >= mp_.map_voxel_num_(0) || iy >= mp_.map_voxel_num_(1)) return false;
+  CotNho& n = cot_nho_[std::make_pair(iz0, iz1)];
+  const size_t N = (size_t)mp_.map_voxel_num_(0) * mp_.map_voxel_num_(1);
+  if (n.tem.size() != N) { n.tem.assign(N, 0); n.val.assign(N, 0); }
+  const size_t a = (size_t)ix * mp_.map_voxel_num_(1) + iy;
+  if (n.tem[a] == cot_tem_) return n.val[a];
+  bool hit = false;
+  for (int iz = iz0; iz <= iz1 && !hit; ++iz) {
+    Eigen::Vector3d q;
+    indexToPos(Eigen::Vector3i(ix, iy, iz), q);
+    hit = getInflateOccupancy(q) == 1 && getDynOnly(q) == 0;
+  }
+  n.tem[a] = cot_tem_;
+  n.val[a] = hit;
+  return hit;
+}
+
 bool SDFMap::footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c) {
   const double inf = mp_.obstacles_inflation_;
+  /* [M7 24/12] ca chieu cao: tu day den dinh than, bot moi dau mot o vi luoi da phinh mot o theo z; khong xuong toi san ao */
+  int iz0 = 0, iz1 = -1;
+  if (mp_.dyn_static_full_) {
+    Eigen::Vector3i lo, hi;
+    posToIndex(Eigen::Vector3d(c(0), c(1), c(2) - 0.5 * o.scale(2) + 1.5 * mp_.resolution_), lo);
+    posToIndex(Eigen::Vector3d(c(0), c(1), c(2) + 0.5 * o.scale(2) - 1.5 * mp_.resolution_), hi);
+    iz0 = std::max(std::max(lo(2), 0), mp_.virtual_floor_id_ + 2);
+    iz1 = std::min(hi(2), mp_.map_voxel_num_(2) - 1);
+  }
   const double ox = std::max(0.05, 0.5 * o.scale(0) - inf), oy = std::max(0.05, 0.5 * o.scale(1) - inf);
   const double orr = std::max(0.05, 0.5 * o.scale(0) - inf);
   for (double x = c(0) - ox; x <= c(0) + ox + 1e-9; x += 0.5 * mp_.resolution_)
     for (double y = c(1) - oy; y <= c(1) + oy + 1e-9; y += 0.5 * mp_.resolution_) {
       if (o.type == 3 && (x - c(0)) * (x - c(0)) + (y - c(1)) * (y - c(1)) > orr * orr) continue;
       const Eigen::Vector3d q(x, y, c(2));
+      if (mp_.dyn_static_full_) {   // [M7 24/12]
+        Eigen::Vector3i id;
+        posToIndex(q, id);
+        if (columnHitsStatic(id(0), id(1), iz0, iz1)) return true;
+        continue;
+      }
       if (getInflateOccupancy(q) == 1 && getDynOnly(q) == 0) return true;
     }
   return false;
@@ -981,6 +1016,7 @@ bool SDFMap::footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c) {
    deu lay min tren tat ca cac muc nen ca hai nhanh deu la vat can. Truoc diem tach hai nhanh trung nhau. */
 void SDFMap::updateDynPred() {
   last_pred_t_ = ros::Time::now().toSec();   // [M7b 08/12]
+  ++cot_tem_;   // [M7 24/12] ban do co the da doi: bo ket qua nho cua chu ky truoc
   dyn_pred_.clear();
   dyn_pred_n_ct_ = 0;   // [CD2 25/11 A]
   if (mp_.dyn_pred_T_ <= 0.0) return;
@@ -1100,6 +1136,7 @@ void SDFMap::updateDynPred() {
   const size_t n_chinh = st.size();
   for (const auto& b : nhanh) {
     DynPred p = dyn_pred_[b.src];
+    p.xuyen = true;   // [M7 24/12]
     p.c.resize(b.k0);                                   // c[0 .. k0-1]: chung voi nhanh chinh
     p.c.insert(p.c.end(), b.path.begin(), b.path.end());   // c[k0 .. n]: di thang
     dyn_pred_.push_back(p);
@@ -1161,6 +1198,16 @@ double SDFMap::dynPredMinDistObs(const Eigen::Vector3d& p, double t_abs) const {
   double dmin = 1e9;
   for (int i = 0; i < (int)dyn_pred_.size(); ++i)
     if (!dyn_pred_[i].nb) dmin = std::min(dmin, dynPredDist(i, p, t_abs));
+  return dmin;
+}
+
+double SDFMap::dynPredMinDistReal(const Eigen::Vector3d& p, double t_abs) {   // [M7 24/12]
+  const bool cu = dyn_unc_off_;
+  dyn_unc_off_  = true;
+  double dmin = 1e9;
+  for (int i = 0; i < (int)dyn_pred_.size(); ++i)
+    if (!dyn_pred_[i].xuyen) dmin = std::min(dmin, dynPredDist(i, p, t_abs));
+  dyn_unc_off_ = cu;
   return dmin;
 }
 
@@ -1373,6 +1420,7 @@ double SDFMap::dynPredMinDist(const Eigen::Vector3d& p, double t_abs, bool cho_t
 
 void SDFMap::markDynSweep() {
   if (mp_.dyn_sweep_T_ < 0.0 || dyn_objs_.empty()) return;
+  ++cot_tem_;   // [M7 24/12]
   const double tnow = ros::Time::now().toSec();
   const double infl = (mp_.dyn_sweep_inflate_ >= 0.0) ? mp_.dyn_sweep_inflate_
                                                       : mp_.obstacles_inflation_;

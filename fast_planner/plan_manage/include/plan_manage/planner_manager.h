@@ -62,6 +62,15 @@ public:
   void initPlanModules(ros::NodeHandle& nh);
   void setGlobalWaypoints(vector<Eigen::Vector3d>& waypoints);
 
+  /* [M7 24/12] quy dao dang bay co sap cham khong (dyn_post_tmax_ = 3 giay toi) va phanh tu (p0, v0) tai t0 roi treo co an toan
+     trong ca chan troi du doan khong. true = quy dao cu sap cham VA cho treo dat. */
+  bool evalHold(const Eigen::Vector3d& p0, const Eigen::Vector3d& v0, const ros::Time& t0, double margin, double& d_cu,
+                double& d_treo, double& tuong);
+  /* [M7 25/12] Cho phanh thang khong an toan: thu 16 huong x 3 quang (0,6 / 1,2 / 1,8 m), moi ung vien la da thuc bac 5 tu
+     (p0, v0, a0) toi dung han; bo ung vien cach vat can dong / UAV khac < margin (ca chan troi du doan) hoac sat tuong; chon
+     cho cach vat can dong + UAV khac XA nhat (tinh toi 1,2 m). c: he so theo tau (hang = bac), Tm: thoi gian bay. */
+  bool evalClear(const Eigen::Vector3d& p0, const Eigen::Vector3d& v0, const Eigen::Vector3d& a0, const ros::Time& t0, double margin,
+                 Eigen::Matrix<double, 6, 3>& c, double& Tm, double& d_treo, double& tuong);
   bool checkTrajCollision(double& distance, bool real_only = false);   // [CD2] real_only: bo qua vet quet
 
   PlanParameters pp_;
@@ -123,6 +132,11 @@ public:
      dieu khien cuoi o trang thai A* da tim (phia truoc). Ly do: kich ban khe hep, sau khe f_F (lambda 0,5) keo diem
      cuoi cua UAV dau lui ve phia hai UAV sau -> ca doi cho nhau, tien-lui toi het gio. false = nhu cu. */
   bool form_end_fixed_ = false;
+  /* [M7 23/12 han che 15] true = khi khong ung vien giai lai nao dat bien (khoang ho vat can dong P3H / tuong that) ma f_F
+     dang bat, thu them cung cac he so voi f_F TAT (BsplineOptimizer::setFormScale(0)). Ly do: cac ung vien cu chi doi f_d /
+     lambda2 nen luc keo ve vi tri doi hinh bi chan van con -> planner bay ke hoach vi pham (c23s2es h34, h37; S1 c16 h5, h14).
+     false = nhu cu. */
+  bool form_off_rescue_ = false;
   int    late_discard_max_ = 2, late_discards_ = 0;
   bool globalPathFree(const vector<Eigen::Vector3d>& path, size_t from);   // [CD1]
   bool segmentFree(const Eigen::Vector3d& a, const Eigen::Vector3d& b);    // [CD1]

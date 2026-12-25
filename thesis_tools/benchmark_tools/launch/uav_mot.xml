@@ -30,6 +30,8 @@
   <arg name="nb_cao" default="0.267"/>   <!-- [M7b 08/12] nua cao tru hang xom (sdf_map/nb_half_h); 0,267 = nhu cu; lon hon = cam bay chong -->
   <arg name="form_nhin_truoc" default="false"/>   <!-- [M7b 08/12 b2] trong so S2 nhin truoc (optimization/form_lookahead) -->
   <arg name="form_chi_esdf" default="false"/>   <!-- [M7b 21/12] true = S2 chi dung ESDF, bo vat can dong (optimization/form_static_only) -->
+  <arg name="dh_tranh_uav" default="false"/>   <!-- [M7 26/12] true = S2 tha doi hinh khi co UAV khac tren duong ve cho (optimization/form_avoid_uav) -->
+  <arg name="dh_mot_nhuong" default="false"/>   <!-- [M7 26/12] true (can dh_tranh_uav) = chi UAV so hieu lon hon nhuong (optimization/form_yield_one) -->
   <arg name="may_rong" default="false"/>   <!-- [M7b 08/12] true = dam may rong van lam moi du doan (sdf_map/empty_cloud_pred) -->
   <arg name="chan_doan" default="false"/>   <!-- [M7b 08/12] true = in luc tung thanh phan (optimization/debug_terms) -->
   <arg name="form_d_lo"  default="0.4"/>
@@ -60,6 +62,16 @@
        khong chi trong hop bao diem cam bien (truoc: bai trong phia truoc khong co san -> S0 h9 ke hoach z -0,19,
        UAV 0,024 m). RViz van chi ve san trong hop. false = nhu cu -->
   <arg name="san_ao_khap" default="false"/>
+  <!-- [M7 23/12] cuu_tat_dh = true: han che 15 - khong ung vien giai lai nao dat bien (vat can dong / tuong that) ma doi hinh
+       dang bat thi thu them ung vien TAT doi hinh (manager/form_off_rescue). false = nhu cu -->
+  <arg name="cuu_tat_dh" default="false"/>
+  <!-- [M7 24/12] va_cot_du_cao = true: du doan vat can dong doi lai o vat can tinh thi xet CA chieu cao than vat can (truoc: chi lat
+       qua tam -> bo sot vong lech tam, 5 UAV S0 h9). dung_cho = true: lap ke hoach that bai ma quy dao cu sap cham vat can dong
+       thi phanh va treo, chi khi cho treo da kiem la an toan 3 s (truoc: bay tiep quy dao cu, 5 UAV S0 h19). false = nhu cu -->
+  <arg name="va_cot_du_cao" default="false"/> <arg name="dung_cho" default="false"/>
+  <!-- [M7 25/12] cho_thoang = true (can dung_cho = true): phanh thang khong an toan thi bay ra cho thoang nhat quanh UAV roi dung.
+       false = chi phanh thang -->
+  <arg name="cho_thoang" default="false"/>
 
   <!-- 1. Ten tuyet doi trong fast_planner_node -> ten tuong doi (ap cho moi node khai bao sau trong nhom) -->
   <remap from="/planning/bspline"              to="planning/bspline"/>
@@ -178,11 +190,17 @@
   <param name="fast_planner_node/optimization/debug_terms" value="$(arg chan_doan)" type="bool"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/sdf_map/empty_cloud_pred" value="$(arg may_rong)" type="bool"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/optimization/form_lookahead" value="$(arg form_nhin_truoc)" type="bool"/>   <!-- [M7b 08/12 b2] -->
+  <param name="fast_planner_node/optimization/form_avoid_uav" value="$(arg dh_tranh_uav)" type="bool"/>   <!-- [M7 26/12] -->
+  <param name="fast_planner_node/optimization/form_yield_one" value="$(arg dh_mot_nhuong)" type="bool"/>   <!-- [M7 26/12] -->
   <param name="fast_planner_node/optimization/form_static_only" value="$(arg form_chi_esdf)" type="bool"/>   <!-- [M7b 21/12] -->
   <param name="fast_planner_node/sdf_map/nb_half_h" value="$(arg nb_cao)" type="double"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/sdf_map/dyn_on_ground" value="$(arg vc_cham_san)" type="bool"/>   <!-- [M7 15/12] -->
   <param name="fast_planner_node/fsm/goal_tmp_edge" value="$(arg dich_tam_mep)" type="double"/>   <!-- [M7 16/12] -->
   <param name="fast_planner_node/sdf_map/virtual_floor_global" value="$(arg san_ao_khap)" type="bool"/>   <!-- [M7 16/12] -->
+  <param name="fast_planner_node/sdf_map/dyn_static_full" value="$(arg va_cot_du_cao)" type="bool"/>   <!-- [M7 24/12] -->
+  <param name="fast_planner_node/fsm/hold_on_fail" value="$(arg dung_cho)" type="bool"/>   <!-- [M7 24/12] -->
+  <param name="fast_planner_node/fsm/hold_clear" value="$(arg cho_thoang)" type="bool"/>   <!-- [M7 25/12] -->
+  <param name="fast_planner_node/manager/form_off_rescue" value="$(arg cuu_tat_dh)" type="bool"/>   <!-- [M7 23/12] -->
   <param name="fast_planner_node/optimization/form_recover_rate" value="$(arg form_hoi_phuc)" type="double"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/optimization/form_d_lo"  value="$(arg form_d_lo)" type="double"/>
   <param name="fast_planner_node/optimization/form_d_hi"  value="$(arg form_d_hi)" type="double"/>

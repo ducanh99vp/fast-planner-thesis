@@ -31,20 +31,28 @@
 
   <!-- [M7a buoc 3-4] true = moi UAV dua quy dao hai UAV kia vao bo du doan P3 (tranh nhau); false = nhu buoc 2 -->
   <arg name="tranh_nhau" default="true"/>
-  <arg name="nb0" value="$(eval '/uav1/swarm/traj /uav2/swarm/traj' if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
-  <arg name="nb1" value="$(eval '/uav0/swarm/traj /uav2/swarm/traj' if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
-  <arg name="nb2" value="$(eval '/uav0/swarm/traj /uav1/swarm/traj' if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
+  <!-- [M7 24/12] so_uav = 3 (mac dinh, nhu cu) hoac 5. Thu tu hang xom: chi so tang dan, bo chinh no (fn<i> phai cung thu tu) -->
+  <arg name="so_uav" default="3"/>
+  <arg name="nb0" value="$(eval ('/uav1/swarm/traj /uav2/swarm/traj' + (' /uav3/swarm/traj /uav4/swarm/traj' if arg('so_uav') == 5 else '')) if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
+  <arg name="nb1" value="$(eval ('/uav0/swarm/traj /uav2/swarm/traj' + (' /uav3/swarm/traj /uav4/swarm/traj' if arg('so_uav') == 5 else '')) if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
+  <arg name="nb2" value="$(eval ('/uav0/swarm/traj /uav1/swarm/traj' + (' /uav3/swarm/traj /uav4/swarm/traj' if arg('so_uav') == 5 else '')) if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
+  <arg name="nb3" value="$(eval '/uav0/swarm/traj /uav1/swarm/traj /uav2/swarm/traj /uav4/swarm/traj' if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
+  <arg name="nb4" value="$(eval '/uav0/swarm/traj /uav1/swarm/traj /uav2/swarm/traj /uav3/swarm/traj' if str(arg('tranh_nhau')).lower() == 'true' else '')"/>
 
   <!-- diem xuat phat cua 3 UAV -->
   <arg name="x0" default="-19.0"/> <arg name="y0" default="-3.5"/>
   <arg name="x1" default="-19.0"/> <arg name="y1" default="0.0"/>
   <arg name="x2" default="-19.0"/> <arg name="y2" default="3.0"/>
+  <arg name="x3" default="-19.0"/> <arg name="y3" default="6.0"/>   <!-- [M7 24/12] so_uav = 5 -->
+  <arg name="x4" default="-19.0"/> <arg name="y4" default="-6.5"/>
 
   <!-- [M7a] dich cua 3 UAV (mac dinh x = 19, cung hang y voi diem xuat phat) va bo do metric_logger_nhieu:
        out_csv rong (mac dinh) = khong chay bo do, phat dich bang tay; co out_csv = tu phat dich, do, ghi 1 dong roi tat launch -->
   <arg name="gx0" default="19.0"/> <arg name="gy0" default="$(arg y0)"/>
   <arg name="gx1" default="19.0"/> <arg name="gy1" default="$(arg y1)"/>
   <arg name="gx2" default="19.0"/> <arg name="gy2" default="$(arg y2)"/>
+  <arg name="gx3" default="19.0"/> <arg name="gy3" default="$(arg y3)"/>   <!-- [M7 24/12] so_uav = 5 -->
+  <arg name="gx4" default="19.0"/> <arg name="gy4" default="$(arg y4)"/>
   <arg name="out_csv" default=""/>
   <arg name="config"  default="GD"/>
   <arg name="trial"   default="0"/>
@@ -65,6 +73,8 @@
   <arg name="fs0" default=""/> <arg name="fn0" default=""/>
   <arg name="fs1" default=""/> <arg name="fn1" default=""/>
   <arg name="fs2" default=""/> <arg name="fn2" default=""/>
+  <arg name="fs3" default=""/> <arg name="fn3" default=""/>   <!-- [M7 24/12] so_uav = 5 -->
+  <arg name="fs4" default=""/> <arg name="fn4" default=""/>
   <arg name="chong_tre" default="true"/>   <!-- [M7 03/12: mac dinh true; ket qua truoc 02/12 chay false] chong ke hoach phat tre (xem uav_mot.xml) -->
   <arg name="ne_luc_max" default="-1.0"/>   <!-- [M7 11/12] (a) gioi han luc, xem uav_mot.xml; -1 = nhu cu -->
   <arg name="khan_bo_bd" default="false"/>   <!-- [M7 11/12] (b1) xem uav_mot.xml; false = nhu cu -->
@@ -75,6 +85,12 @@
   <arg name="vc_cham_san" default="false"/>   <!-- [M7 15/12] vat can dong dung tren san, khong thoat qua mat day, xem uav_mot.xml; false = nhu cu -->
   <arg name="dich_tam_mep" default="-1.0"/>   <!-- [M7 16/12] dich tam cach mep ban do (m), xem uav_mot.xml; -1 = nhu cu -->
   <arg name="san_ao_khap" default="false"/>   <!-- [M7 16/12] san ao khap ban do khi doc, xem uav_mot.xml; false = nhu cu -->
+  <arg name="cuu_tat_dh" default="false"/>   <!-- [M7 23/12] han che 15, xem uav_mot.xml; false = nhu cu -->
+  <arg name="va_cot_du_cao" default="false"/>   <!-- [M7 24/12] du doan va cot xet ca chieu cao vat can, xem uav_mot.xml; false = nhu cu -->
+  <arg name="dung_cho" default="false"/>   <!-- [M7 24/12] lap that bai + sap cham -> phanh treo o cho an toan, xem uav_mot.xml; false = nhu cu -->
+  <arg name="cho_thoang" default="false"/>   <!-- [M7 25/12] phanh thang khong an toan -> bay ra cho thoang, xem uav_mot.xml -->
+  <arg name="dh_tranh_uav" default="false"/>   <!-- [M7 26/12] S2 tha doi hinh khi co UAV khac tren duong ve cho, xem uav_mot.xml; false = nhu cu -->
+  <arg name="dh_mot_nhuong" default="false"/>   <!-- [M7 26/12] chi UAV so hieu lon hon nhuong, xem uav_mot.xml; false = nhu cu -->
   <arg name="kiem_tinh_T" default="-1.0"/>   <!-- [M7 11/12] (d') kiem tinh chi trong kiem_tinh_T giay dau (xem uav_mot.xml); -1 = nhu cu -->
 
   <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
@@ -160,6 +176,8 @@
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
+      <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
       <arg name="form_self" value="$(arg fs0)"/> <arg name="form_nb" value="$(arg fn0)"/>
     </include>
   </group>
@@ -174,6 +192,8 @@
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
+      <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
       <arg name="form_self" value="$(arg fs1)"/> <arg name="form_nb" value="$(arg fn1)"/>
     </include>
   </group>
@@ -188,7 +208,42 @@
       <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
+      <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
       <arg name="form_self" value="$(arg fs2)"/> <arg name="form_nb" value="$(arg fn2)"/>
+    </include>
+  </group>
+  <!-- [M7 24/12] uav3 (cam), uav4 (tim): chi chay khi so_uav = 5 -->
+  <group ns="uav3" if="$(eval arg('so_uav') == 5)">
+    <include file="$(find benchmark_tools)/launch/uav_mot.xml">
+      <arg name="init_x" value="$(arg x3)"/> <arg name="init_y" value="$(arg y3)"/>
+      <arg name="color_r" value="1.0"/> <arg name="color_g" value="0.5"/> <arg name="color_b" value="0.0"/>
+      <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
+      <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
+      <arg name="neighbors" value="$(arg nb3)"/> <arg name="chong_tre" value="$(arg chong_tre)"/> <arg name="kiem_tinh_T" value="$(arg kiem_tinh_T)"/> <arg name="khan_bo_bd" value="$(arg khan_bo_bd)"/> <arg name="ne_luc_max" value="$(arg ne_luc_max)"/> <arg name="giu_dau" value="$(arg giu_dau)"/> <arg name="giu_dau_amax" value="$(arg giu_dau_amax)"/> <arg name="giu_dau_amax_khan" value="$(arg giu_dau_amax_khan)"/> <arg name="tuong_that" value="$(arg tuong_that)"/> <arg name="vc_cham_san" value="$(arg vc_cham_san)"/> <arg name="dich_tam_mep" value="$(arg dich_tam_mep)"/> <arg name="san_ao_khap" value="$(arg san_ao_khap)"/>
+      <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
+      <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+      <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
+      <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
+      <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
+      <arg name="form_self" value="$(arg fs3)"/> <arg name="form_nb" value="$(arg fn3)"/>
+    </include>
+  </group>
+  <group ns="uav4" if="$(eval arg('so_uav') == 5)">
+    <include file="$(find benchmark_tools)/launch/uav_mot.xml">
+      <arg name="init_x" value="$(arg x4)"/> <arg name="init_y" value="$(arg y4)"/>
+      <arg name="color_r" value="0.6"/> <arg name="color_g" value="0.0"/> <arg name="color_b" value="0.8"/>
+      <arg name="map_size_x" value="$(arg map_size_x)"/> <arg name="map_size_y" value="$(arg map_size_y)"/> <arg name="map_size_z" value="$(arg map_size_z)"/>
+      <arg name="dyn_xy_x" value="$(arg dyn_xy_x)"/> <arg name="dyn_xy_y" value="$(arg dyn_xy_y)"/>
+      <arg name="neighbors" value="$(arg nb4)"/> <arg name="chong_tre" value="$(arg chong_tre)"/> <arg name="kiem_tinh_T" value="$(arg kiem_tinh_T)"/> <arg name="khan_bo_bd" value="$(arg khan_bo_bd)"/> <arg name="ne_luc_max" value="$(arg ne_luc_max)"/> <arg name="giu_dau" value="$(arg giu_dau)"/> <arg name="giu_dau_amax" value="$(arg giu_dau_amax)"/> <arg name="giu_dau_amax_khan" value="$(arg giu_dau_amax_khan)"/> <arg name="tuong_that" value="$(arg tuong_that)"/> <arg name="vc_cham_san" value="$(arg vc_cham_san)"/> <arg name="dich_tam_mep" value="$(arg dich_tam_mep)"/> <arg name="san_ao_khap" value="$(arg san_ao_khap)"/>
+      <arg name="lambda_form" value="$(arg lambda_form)"/> <arg name="form_grad_check" value="$(arg form_grad_check)"/>
+      <arg name="form_adapt" value="$(arg form_adapt)"/> <arg name="form_d_lo" value="$(arg form_d_lo)"/> <arg name="form_d_hi" value="$(arg form_d_hi)"/>
+      <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
+      <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
+      <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
+      <arg name="form_self" value="$(arg fs4)"/> <arg name="form_nb" value="$(arg fn4)"/>
     </include>
   </group>
 
@@ -199,8 +254,9 @@
     <param name="map_name"   value="OUT"/>
     <param name="config"     value="$(arg config)"/>
     <param name="trial"      value="$(arg trial)"/>
-    <param name="n_uav"      value="3"/>
-    <param name="goals"      value="$(arg gx0),$(arg gy0);$(arg gx1),$(arg gy1);$(arg gx2),$(arg gy2)"/>
+    <param name="n_uav"      value="$(arg so_uav)"/>
+    <param name="goals"      value="$(arg gx0),$(arg gy0);$(arg gx1),$(arg gy1);$(arg gx2),$(arg gy2)" unless="$(eval arg('so_uav') == 5)"/>
+    <param name="goals"      value="$(arg gx0),$(arg gy0);$(arg gx1),$(arg gy1);$(arg gx2),$(arg gy2);$(arg gx3),$(arg gy3);$(arg gx4),$(arg gy4)" if="$(eval arg('so_uav') == 5)"/>   <!-- [M7 24/12] -->
     <param name="goal_z"     value="0.5"/>
     <param name="timeout"    value="$(arg timeout)"/>
     <param name="goal_tol"   value="0.6"/>

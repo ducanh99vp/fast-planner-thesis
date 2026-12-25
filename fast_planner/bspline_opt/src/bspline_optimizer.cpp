@@ -87,6 +87,19 @@ void BsplineOptimizer::setParam(ros::NodeHandle& nh) {
   nh.param("optimization/form_d_hi", form_d_hi_, 1.2);
   nh.param("optimization/form_static_only", form_static_only_, false);   // [M7b 21/12] false = nhu cu
   nh.param("optimization/form_lookahead", form_lookahead_, false);   // [M7b 08/12 b2] false = nhu cu
+  nh.param("optimization/form_avoid_uav", form_avoid_uav_, false);   // [M7 26/12] false = nhu cu
+  nh.param("optimization/form_uav_lo", form_uav_lo_, 0.8);
+  nh.param("optimization/form_uav_hi", form_uav_hi_, 1.4);
+  if (lambda_form_ > 0.0 && form_adapt_ && form_avoid_uav_)
+    ROS_WARN("[M7 tranh UAV] tha doi hinh khi duong ve cho di ngang UAV khac: 0 (<= %.2f m) toi 1 (>= %.2f m)", form_uav_lo_, form_uav_hi_);
+  {
+    bool mot = false;
+    nh.param("optimization/form_yield_one", mot, false);   // [M7 26/12] false = moi UAV deu nhuong
+    int so = -1;
+    if (mot && sscanf(ros::this_node::getNamespace().c_str(), "/uav%d", &so) == 1 && so >= 0) form_rank_ = so;
+    if (mot && form_rank_ < 0) ROS_ERROR("[M7 tranh UAV] khong doc duoc so hieu tu namespace '%s' -> moi UAV deu nhuong", ros::this_node::getNamespace().c_str());
+    if (form_avoid_uav_ && form_rank_ >= 0) ROS_WARN("[M7 tranh UAV] uav%d chi nhuong UAV so hieu nho hon", form_rank_);
+  }
   nh.param("optimization/form_recover_rate", form_recover_rate_, -1.0);   // [M7b 08/12 hoi phuc] <= 0 = nhu cu
   if (lambda_form_ > 0.0 && form_adapt_)
     ROS_WARN("[M7b doi hinh] S2 trong so thich nghi: sigma tu 0 (d <= %.2f m) toi 1 (d >= %.2f m), d = min(tinh, dong)",
@@ -173,7 +186,7 @@ void BsplineOptimizer::optimize() {
   g_dyn_.resize(pt_num);   // [CD2 P3]
   g_form_.resize(pt_num);  // [Luan van - M7b]
   w_form_.clear();         // [Luan van - M7b S2] trong so tinh lai cho luot toi uu nay
-  if ((cost_function_ & DYNAMIC) && lambda_form_ > 0.0 && form_adapt_ && !form_nb_.empty()) computeFormationWeights();
+  if ((cost_function_ & DYNAMIC) && lambda_form_ > 0.0 && form_scale_ > 0.0 && form_adapt_ && !form_nb_.empty()) computeFormationWeights();   // [M7 23/12] ung vien tat doi hinh khong tinh w
   g_feasibility_.resize(pt_num);
   g_endpoint_.resize(pt_num);
   g_waypoints_.resize(pt_num);
@@ -400,6 +413,7 @@ void BsplineOptimizer::computeFormationWeights() {
   double tong = 0.0;
   int dem = 0;
   std::vector<double> d_own(n_samp, 1e9);   // [M7b 08/12 hoi phuc] khoang ho tho cua UAV nay tai tung mau
+  int n_tha = 0;                            // [M7 26/12] so mau bi tha (duoi mot nua) vi UAV khac chan duong ve cho
   for (int si = 0; si < n_samp; ++si) {
     const double t = double(si) * dyn_sample_dt_;
     const double s = t / bspline_interval_;
@@ -429,6 +443,32 @@ void BsplineOptimizer::computeFormationWeights() {
       tong += w_form_[si][k];
       ++dem;
     }
+    if (form_avoid_uav_) {   // [M7 26/12] co UAV khac tren duong tu p ve cho trong doi hinh thi tha
+      Eigen::Vector2d v = Eigen::Vector2d::Zero();
+      double          sw = 0.0, d_uav = 1e9;
+      std::vector<Eigen::Vector2d> r;   // vi tri hang xom so voi p
+      std::vector<bool>            nhuong;   // [M7 26/12] co phai nhuong hang xom nay khong
+      for (size_t k = 0; k < form_nb_.size(); ++k) {
+        Eigen::Vector3d pj;
+        if (!mp->neighborAt((int)k, dyn_start_t_ + t, pj)) continue;
+        r.push_back((pj - p).head<2>());
+        nhuong.push_back(form_rank_ < 0 || (int)k < form_rank_);
+        v += w_form_[si][k] * (r.back() + form_self_ - form_nb_[k]);
+        sw += w_form_[si][k];
+      }
+      if (sw > 0.05) v /= sw;
+      const double L2 = v.squaredNorm();
+      if (sw > 0.05 && L2 > 0.04)   // con cach cho > 0,2 m
+        for (size_t m = 0; m < r.size(); ++m) {
+          const double u = std::min(1.0, r[m].dot(v) / L2);
+          if (nhuong[m] && u > 0.0) d_uav = std::min(d_uav, (r[m] - u * v).norm());
+        }
+      const double s = std::max(0.0, std::min(1.0, (d_uav - form_uav_lo_) / std::max(1e-6, form_uav_hi_ - form_uav_lo_)));
+      const double wu = s * s * (3.0 - 2.0 * s);
+      if (wu < 1.0)
+        for (size_t k = 0; k < form_nb_.size(); ++k) { tong -= (1.0 - wu) * w_form_[si][k]; w_form_[si][k] *= wu; }
+      if (wu < 0.5) ++n_tha;
+    }
   }
   if (form_recover_rate_ > 0.0) {   // [M7b 08/12 hoi phuc] cap nhat lich su: bo phan bi ke hoach nay thay the + qua 6 s
     std::vector<std::pair<double, double>> moi;
@@ -446,6 +486,7 @@ void BsplineOptimizer::computeFormationWeights() {
     dem = n_samp * (int)form_nb_.size();
   }
   ROS_INFO_THROTTLE(1.0, "[M7b S2] trong so doi hinh trung binh %.2f (%d mau)", dem ? tong / dem : 1.0, dem);
+  if (n_tha > 0) ROS_INFO_THROTTLE(0.5, "[M7 tranh UAV] tha doi hinh o %d / %d mau (UAV khac tren duong ve cho)", n_tha, n_samp);
 }
 
 /* [Luan van - M7b] Kiem gradient f_F bang sai phan trung tam (h = 1e-6) tren cac diem dieu khien dang toi uu; in sai
@@ -697,13 +738,13 @@ void BsplineOptimizer::combineCost(const std::vector<double>& x, std::vector<dou
     for (int i = 0; i < variable_num_ / dim_; i++)
       for (int j = 0; j < dim_; j++) grad[dim_ * i + j] += w * g_dyn_[i + order_](j);
   }
-  if ((cost_function_ & DYNAMIC) && lambda_form_ > 0.0 && !form_nb_.empty()) {   // [Luan van - M7b] giu doi hinh
+  if ((cost_function_ & DYNAMIC) && lambda_form_ > 0.0 && form_scale_ > 0.0 && !form_nb_.empty()) {   // [Luan van - M7b] giu doi hinh; [M7 23/12] form_scale_ 0 = tat
     if (form_grad_check_ && form_check_n_ < 3) checkFormationGrad();
     double f_form = 0.0;
     calcFormationCost(g_q_, f_form, g_form_);
-    f_combine += lambda_form_ * f_form;
+    f_combine += lambda_form_ * form_scale_ * f_form;   // [M7 23/12] form_scale_ = 1 nhu cu
     for (int i = 0; i < variable_num_ / dim_; i++)
-      for (int j = 0; j < dim_; j++) grad[dim_ * i + j] += lambda_form_ * g_form_[i + order_](j);
+      for (int j = 0; j < dim_; j++) grad[dim_ * i + j] += lambda_form_ * form_scale_ * g_form_[i + order_](j);
   }
   /*  print cost  */
   // if ((cost_function_ & WAYPOINTS) && iter_num_ % 10 == 0) {

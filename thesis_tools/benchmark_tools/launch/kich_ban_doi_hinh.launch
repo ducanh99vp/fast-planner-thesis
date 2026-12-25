@@ -28,6 +28,12 @@
   <arg name="vc_cham_san" default="false"/>   <!-- [M7 15/12] vat can dong dung tren san, khong thoat qua mat day, xem uav_mot.xml; false = nhu cu -->
   <arg name="dich_tam_mep" default="-1.0"/>   <!-- [M7 16/12] dich tam cach mep ban do (m), xem uav_mot.xml; -1 = nhu cu -->
   <arg name="san_ao_khap" default="false"/>   <!-- [M7 16/12] san ao khap ban do khi doc, xem uav_mot.xml; false = nhu cu -->
+  <arg name="cuu_tat_dh" default="false"/>   <!-- [M7 23/12] han che 15, xem uav_mot.xml; false = nhu cu -->
+  <arg name="va_cot_du_cao" default="false"/>   <!-- [M7 24/12] du doan va cot xet ca chieu cao vat can, xem uav_mot.xml; false = nhu cu -->
+  <arg name="dung_cho" default="false"/>   <!-- [M7 24/12] lap that bai + sap cham -> phanh treo o cho an toan, xem uav_mot.xml; false = nhu cu -->
+  <arg name="cho_thoang" default="false"/>   <!-- [M7 25/12] phanh thang khong an toan -> bay ra cho thoang, xem uav_mot.xml -->
+  <arg name="dh_tranh_uav" default="false"/>   <!-- [M7 26/12] S2 tha doi hinh khi co UAV khac tren duong ve cho, xem uav_mot.xml; false = nhu cu -->
+  <arg name="dh_mot_nhuong" default="false"/>   <!-- [M7 26/12] chi UAV so hieu lon hon nhuong, xem uav_mot.xml; false = nhu cu -->
   <!-- [M7b] so hang giu doi hinh: 0 = S0 (tat); > 0 trong so co dinh = S1 -->
   <arg name="lambda_form" default="0.0"/>
   <arg name="form_grad_check" default="false"/>
@@ -68,5 +74,7 @@
     <arg name="vc_cham_san" value="$(arg vc_cham_san)"/>
     <arg name="dich_tam_mep" value="$(arg dich_tam_mep)"/>
     <arg name="san_ao_khap" value="$(arg san_ao_khap)"/>
+    <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
+    <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
   </include>
 </launch>

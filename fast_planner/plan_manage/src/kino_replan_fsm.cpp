@@ -45,6 +45,11 @@ void KinoReplanFSM::init(ros::NodeHandle& nh) {
   nh.param("fsm/guide_dyn_soft", guide_dyn_soft_, false);   // [CD2 P3L]
   nh.param("fsm/dyn_dodge", dyn_dodge_, -1.0);          // [CD2] <= 0 = tat (ban goc)
   nh.param("fsm/stop_on_fail", stop_on_fail_, false);   // [CD2 25/10] false = ban goc (bay tiep quy dao cu)
+  nh.param("fsm/hold_on_fail", hold_on_fail_, false);   // [M7 24/12] false = nhu cu
+  nh.param("fsm/hold_margin", hold_margin_, 0.35);
+  nh.param("fsm/hold_clear", hold_clear_, false);   // [M7 25/12] false = chi phanh thang
+  if (hold_clear_) ROS_WARN("[M7 cho thoang] phanh thang khong an toan -> bay ra cho thoang nhat roi dung (can fsm/hold_on_fail)");
+  if (hold_on_fail_) ROS_WARN("[M7 dung cho] lap ke hoach that bai + quy dao cu sap cham -> phanh treo neu cho treo cach vat can dong >= %.2f m", hold_margin_);
   nh.param("fsm/takeoff_watch", takeoff_watch_, false);  // [CD2 P3]
   nh.param("fsm/takeoff_min_z", takeoff_min_z_, 0.4);
   nh.param("fsm/takeoff_margin", takeoff_margin_, 0.5);
@@ -228,15 +233,20 @@ void KinoReplanFSM::execFSMCallback(const ros::TimerEvent& e) {
         start_yaw_(1) = start_yaw_(2) = 0.0;
       }
 
+      const ros::Time t_giao = planner_manager_->desired_start_time_;   // [M7 24/12] doc TRUOC: kinodynamicReplan xoa ve 0
       bool success = callKinodynamicReplan();
       const ros::Time t_ban_giao = planner_manager_->desired_start_time_;   // [CD2 25/10]
       planner_manager_->desired_start_time_ = ros::Time(0);   // [CD2 16/10]
       if (success) {
         khan_cap_ = false;   // [CD2 10/11]
+        if (hold_traj_) cout << "[M7 dung cho] da co ke hoach moi, het treo" << endl;
+        hold_traj_ = false;   // [M7 24/12]
         som_      = false;   // [CD2 13/11]
         changeFSMExecState(EXEC_TRAJ, "FSM");
       } else if (stopIfUnsafe(t_ban_giao)) {
         changeFSMExecState(EXEC_TRAJ, "STOP");
+      } else if (holdIfSafe(t_giao)) {   // [M7 24/12] da phat quy dao phanh treo, lap lai ngay
+        changeFSMExecState(GEN_NEW_TRAJ, "TREO");
       } else {
         // have_target_ = false;
         // changeFSMExecState(WAIT_TARGET, "FSM");
@@ -341,15 +351,20 @@ void KinoReplanFSM::execFSMCallback(const ros::TimerEvent& e) {
       std_msgs::Empty replan_msg;
       replan_pub_.publish(replan_msg);
 
+      const ros::Time t_giao = planner_manager_->desired_start_time_;   // [M7 24/12] doc TRUOC: kinodynamicReplan xoa ve 0
       bool success = callKinodynamicReplan();
       const ros::Time t_ban_giao = planner_manager_->desired_start_time_;   // [CD2 25/10]
       planner_manager_->desired_start_time_ = ros::Time(0);   // [CD2 Indoor] khong de sot sang lan sau
       if (success) {
         khan_cap_ = false;   // [CD2 10/11]
+        if (hold_traj_) cout << "[M7 dung cho] da co ke hoach moi, het treo" << endl;
+        hold_traj_ = false;   // [M7 24/12]
         som_      = false;   // [CD2 13/11]
         changeFSMExecState(EXEC_TRAJ, "FSM");
       } else if (stopIfUnsafe(t_ban_giao)) {
         changeFSMExecState(EXEC_TRAJ, "STOP");
+      } else if (holdIfSafe(t_giao)) {   // [M7 24/12] da phat quy dao phanh treo, lap lai ngay
+        changeFSMExecState(GEN_NEW_TRAJ, "TREO");
       } else {
         khanKhiThatBai();   // [CD2 24/11]
         changeFSMExecState(GEN_NEW_TRAJ, "FSM");
@@ -766,6 +781,50 @@ bool KinoReplanFSM::stopIfUnsafe(const ros::Time& t0) {
   return planStopTraj(t0);
 }
 
+bool KinoReplanFSM::holdIfSafe(ros::Time t0) {   // [M7 24/12]
+  if (!hold_on_fail_ || replan_latency_ <= 0.0) return false;
+  const double now = ros::Time::now().toSec();
+  if (hold_traj_) {   // [M7 25/12] dang treo: chi doi cho khi bat hold_clear_
+    if (!hold_clear_ || now - last_hold_t_ < 0.3) return false;
+    if (t0.isZero()) {   // quy dao treo da het: UAV dung o diem cuoi, xuat phat tu do
+      LocalTrajData* info = &planner_manager_->local_data_;
+      start_pt_ = info->position_traj_.evaluateDeBoorT(info->duration_);
+      start_vel_.setZero();
+      start_acc_.setZero();
+      t0 = ros::Time(now + 0.05);
+    }
+  }
+  if (t0.isZero()) return false;
+  double d_cu, d_treo, tuong;
+  const bool thang = planner_manager_->evalHold(start_pt_, start_vel_, t0, hold_margin_, d_cu, d_treo, tuong);
+  if (thang) {
+    cout << "[M7 dung cho] lap that bai, quy dao cu se cach vat can dong " << d_cu << " m -> phanh treo (" << start_pt_.transpose()
+         << "): cach vat can dong " << d_treo << " m, tuong " << tuong << " m" << endl;
+    planStopTraj(t0);
+  } else {
+    if (!hold_clear_ || d_cu >= hold_margin_) return false;
+    Eigen::Matrix<double, 6, 3> c;
+    double Tm, d2, w2;
+    if (!planner_manager_->evalClear(start_pt_, start_vel_, start_acc_, t0, hold_margin_, c, Tm, d2, w2)) return false;
+    const int    n  = max(4, int(ceil((Tm + 0.4) / 0.05)));   // treo them 0,4 s cho dung han
+    const double dt = (Tm + 0.4) / n;
+    vector<Eigen::Vector3d> pts;
+    for (int i = 0; i <= n; ++i) {
+      const double t = min(i * dt, Tm);
+      Eigen::Matrix<double, 1, 6> q;
+      q << 1, t, t * t, t * t * t, t * t * t * t, t * t * t * t * t;
+      pts.push_back((q * c).transpose());
+    }
+    cout << "[M7 dung cho] lap that bai, quy dao cu se cach vat can dong " << d_cu << " m, phanh thang chi con " << d_treo
+         << " m -> bay ra cho thoang (" << start_pt_.transpose() << ") toi (" << pts.back().transpose() << ") trong " << Tm
+         << " s: cach vat can dong " << d2 << " m, tuong " << w2 << " m" << (hold_traj_ ? " [doi cho]" : "") << endl;
+    commitHoldTraj(t0, pts, dt);
+  }
+  hold_traj_   = true;
+  last_hold_t_ = now;
+  return true;
+}
+
 /* [CD2 24/11] Lap ke hoach that bai, sap sang GEN_NEW_TRAJ (UAV van bay quy dao cu, traj_server keo dai no). Phep
    kiem 20 Hz khong chay o GEN_NEW_TRAJ nen kiem o day, cung phep kiem; sap cham thi bat khan_cap_ cho lan thu sau
    (tre ngan replan_latency_em_, A* noi bien toi dyn_margin_em_, thu vien thao tac neu bat). */
@@ -792,7 +851,12 @@ bool KinoReplanFSM::planStopTraj(const ros::Time& t0) {
     const double t = min(i * dt, Tb);
     pts.push_back(start_pt_ + u * (s0 * t - 0.5 * a * t * t));
   }
-  vector<Eigen::Vector3d> derivs = { v0, Eigen::Vector3d::Zero(), start_acc_, Eigen::Vector3d::Zero() };
+  commitHoldTraj(t0, pts, dt);
+  return true;
+}
+
+void KinoReplanFSM::commitHoldTraj(const ros::Time& t0, const vector<Eigen::Vector3d>& pts, double dt) {   // [M7 25/12] tach tu planStopTraj
+  vector<Eigen::Vector3d> derivs = { start_vel_, Eigen::Vector3d::Zero(), start_acc_, Eigen::Vector3d::Zero() };
   Eigen::MatrixXd ctrl_pts;
   NonUniformBspline::parameterizeToBspline(dt, pts, derivs, ctrl_pts);
 
@@ -813,7 +877,6 @@ bool KinoReplanFSM::planStopTraj(const ros::Time& t0) {
   publishLocalTraj();
   visualization_->drawBspline(info->position_traj_, 0.1, Eigen::Vector4d(1.0, 0.5, 0.0, 1), true, 0.2,
                               Eigen::Vector4d(1, 0.5, 0, 1));
-  return true;
 }
 
 bool KinoReplanFSM::planTakeoffTraj() {

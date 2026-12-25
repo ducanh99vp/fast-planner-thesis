@@ -162,6 +162,20 @@ private:
   bool planStopTraj(const ros::Time& t0);   // [CD2 25/10] quy dao phanh dung tu trang thai ban giao
   bool stop_on_fail_ = false;   // [CD2 25/10] lap ke hoach that bai + quy dao cu sap cham -> phanh dung
   bool stopIfUnsafe(const ros::Time& t0);   // [CD2 25/10]
+  /* [M7 24/12] Lap ke hoach that bai: truoc day UAV bay tiep quy dao cu, ke ca doan duoi chua duoc kiem voi vat can dong
+     (5 UAV S0 h19: that bai 41 lan / 2,6 s, dang gan nhu dung o cho an toan lai bay vao vat can). hold_on_fail_ = true: neu
+     quy dao cu se cham trong dyn_post_tmax_ giay (du doan MOI) thi phanh va treo, CHI khi ca quang phanh va cho treo cach
+     vat can dong / UAV khac >= hold_margin_ trong ca chan troi du doan va khong sat tuong; khong dat thi nhu cu. Khac
+     stop_on_fail_ (CD2 25/10, da bo): ban do phanh khong xet cho dung -> dung ngay truoc mat vat can. Van tiep tuc lap lai. */
+  bool   hold_on_fail_ = false;
+  bool   hold_traj_    = false;   // quy dao dang bay la quy dao phanh treo
+  double hold_margin_  = 0.35;
+  /* [M7 25/12] true: cho phanh thang khong an toan thi bay ra CHO THOANG nhat quanh UAV roi dung (evalClear); dang treo ma
+     cho treo sap bi vat can toi thi cung duoc doi cho (cach nhau >= 0,3 s). false = chi phanh thang nhu 24/12 */
+  bool   hold_clear_   = false;
+  double last_hold_t_  = -1.0;
+  void commitHoldTraj(const ros::Time& t0, const vector<Eigen::Vector3d>& pts, double dt);   // phat quy dao treo cho traj_server
+  bool holdIfSafe(ros::Time t0);
   void publishLocalTraj();  // [Luan van - M3] gui local_data_ cho traj_server
   bool needTakeoff();                                        // [Luan van - M3]
   bool callTopologicalTraj(int step);  // topo path guided gradient-based

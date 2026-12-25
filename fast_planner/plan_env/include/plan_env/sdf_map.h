@@ -114,6 +114,10 @@ struct MappingParameters {
   int  virtual_floor_id_     = -1;
   double dyn_sweep_T_;           // [CD2] P2: chan troi vet quet (s); < 0 = tat
   double dyn_sweep_inflate_;     // [CD2] P2: no them quanh vat can dong (m)
+  /* [M7 24/12] true: than vat can cham vat can tinh xet MOI do cao cua than (day..dinh) nhu hitStatic cua obj_generator.
+     false = nhu cu: chi lat ngang qua tam -> vong / dam lech tam bi bo sot (5 UAV S0 h9: vong nho ra o z 0,5-1,1 m, lat
+     1,5 m trong -> du doan di thang 1,6 m, that doi lai vao UAV). */
+  bool dyn_static_full_ = false;
   bool dyn_reflect_;             // [CD2 25/10] du doan biet tuong: duong du doan cham vat can tinh thi phan xa
   double dyn_pred_T_;            // [CD2 P3] chan troi bo dem du doan theo thoi gian (s); <= 0 = tat
   bool   empty_cloud_pred_ = false;   // [M7b 08/12] true = khong co dam may (khong thay gi trong 5 m) VAN lam moi du doan (timer ESDF)
@@ -237,6 +241,9 @@ public:
   bool   neighborAt(int k, double t_abs, Eigen::Vector3d& c) const;
   /* [Luan van - M7b S2] nhu dynPredMinDist nhung BO cac UAV hang xom (chi vat can dong that) */
   double dynPredMinDistObs(const Eigen::Vector3d& p, double t_abs) const;
+  /* [M7 24/12] nhu dynPredMinDist nhung KHONG vung bat dinh va bo nhanh "di thang xuyen cot": khoang cach theo duong du
+     doan kha di nhat (vat can + re tiep + UAV hang xom), dung de xet cho treo (fsm/hold_on_fail) */
+  double dynPredMinDistReal(const Eigen::Vector3d& p, double t_abs);
   /* [CD2 13/11] so vat can dang du doan; ma + van toc (xy) ma ban du doan hien tai dung cho vat can thu i */
   bool dynPredVel(int i, int& id, Eigen::Vector3d& v) const {
     if (i < 0 || i >= (int)dyn_pred_.size()) return false;
@@ -364,6 +371,7 @@ private:
     int type;
     int id = -1;                                   // [CD2 13/11] ma vat can
     Eigen::Vector3d v0 = Eigen::Vector3d::Zero();  // [CD2 13/11] van toc dung de du doan
+    bool xuyen = false;                            // [M7 24/12] nhanh phu di thang XUYEN vat can tinh (dyn_reflect_both)
     bool nb = false;                               // [Luan van - M7a] muc la UAV hang xom: quy dao biet truoc, khong vung bat dinh
   };
   std::vector<DynPred> dyn_pred_;
@@ -376,6 +384,11 @@ private:
   std::vector<nav_msgs::PathConstPtr> nb_traj_;
   void neighborCallback(const nav_msgs::PathConstPtr& msg, int k);
   void addNeighborPred(double tnow);
+  /* [M7 24/12] cot luoi (ix, iy) co o tinh nao trong lop iz0..iz1 khong; nho ket qua trong mot lan updateDynPred */
+  bool columnHitsStatic(int ix, int iy, int iz0, int iz1);
+  struct CotNho { std::vector<unsigned> tem; std::vector<char> val; };
+  std::map<std::pair<int, int>, CotNho> cot_nho_;
+  unsigned cot_tem_ = 1;
   bool footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c);   // [CD2 25/10] than vat can cham vat can tinh
   ros::Publisher map_pub_, esdf_pub_, map_inf_pub_, update_range_pub_;
   ros::Publisher memory_pub_;   // [CD1] toan bo vat can tinh da nho (/sdf_map/memory)
