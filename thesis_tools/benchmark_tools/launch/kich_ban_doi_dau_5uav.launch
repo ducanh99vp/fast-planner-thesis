@@ -1,0 +1,78 @@
+<launch>
+  <!-- [Luan van - M7 28/12] KICH BAN DOI DAU 5 UAV: hoan doi doi xung tren vong tron, cung cach voi kich_ban_doi_dau.launch (3 UAV).
+       5 UAV cach nhau 72 do tren vong tron tam (-0,6; -0,2) ban kinh 7 m, moi UAV bay toi diem doi xung qua tam (14 m), cat canh
+       cung luc nen ca nam cung don ve giua:
+         uav0: (6,31; 0,90) -> (-7,51; -1,30)
+         uav1: (0,50; 6,71) -> (-1,70; -7,11)
+         uav2: (-6,84; 2,98) -> (5,64; -3,38)
+         uav3: (-5,55; -5,15) -> (4,35; 4,75)
+         uav4: (2,58; -6,44) -> (-3,78; 6,04)
+       Ban do OUT5 = ban do OUT bo 6 / 63 cum cot / vanh chan nam duong thang (OUT khong co vong tron nao du thoang cho 5 UAV);
+       sinh bang scripts/sinh_vong_tron_5uav.py (tep .pcd khong luu trong git). Moi duong thang cach vat can >= 0,93 m, diem dau /
+       cuoi >= 1,27 m. S0: khong giu doi hinh. tranh_nhau false = doi chung (moi UAV khong biet bon UAV kia). -->
+  <arg name="tranh_nhau" default="true"/>
+  <arg name="dyn_obs"    default="0"/>
+  <arg name="dyn_seed"   default="-1"/>
+  <arg name="dyn_var_speed" default="false"/>
+  <arg name="dyn_var_dir"   default="false"/>
+  <arg name="out_csv"    default=""/>
+  <arg name="config"     default="GD"/>
+  <arg name="trial"      default="0"/>
+  <arg name="timeout"    default="70.0"/>
+  <arg name="chong_tre"  default="true"/>   <!-- [M7 03/12: mac dinh true; ket qua truoc 02/12 chay false] -->
+  <arg name="kiem_tinh_T" default="-1.0"/>   <!-- [M7 11/12] (d') xem uav_mot.xml; -1 = nhu cu -->
+  <arg name="khan_bo_bd" default="false"/>   <!-- [M7 11/12] (b1) xem uav_mot.xml; false = nhu cu -->
+  <arg name="ne_luc_max" default="-1.0"/>   <!-- [M7 11/12] (a) gioi han luc, xem uav_mot.xml; -1 = nhu cu -->
+  <arg name="giu_dau" default="false"/>   <!-- [M7 12/12] (i) xem uav_mot.xml; false = nhu cu -->
+  <arg name="giu_dau_amax" default="4.0"/>   <!-- [M7 12/12] (i) tran |a| (m/s2), xem uav_mot.xml -->
+  <arg name="giu_dau_amax_khan" default="-1.0"/>   <!-- [M7 15/12] (i) tran |a| khi khan cap, xem uav_mot.xml; <= 0 = dung giu_dau_amax -->
+  <arg name="tuong_that" default="0.28"/>   <!-- [M7 15/12] nguong khoang cach THAT toi vat can tinh cho moi ke hoach (m), xem uav_mot.xml; 0.28 = nhu cu -->
+  <arg name="vc_cham_san" default="false"/>   <!-- [M7 15/12] vat can dong dung tren san, khong thoat qua mat day, xem uav_mot.xml; false = nhu cu -->
+  <arg name="dich_tam_mep" default="-1.0"/>   <!-- [M7 16/12] dich tam cach mep ban do (m), xem uav_mot.xml; -1 = nhu cu -->
+  <arg name="san_ao_khap" default="false"/>   <!-- [M7 16/12] san ao khap ban do khi doc, xem uav_mot.xml; false = nhu cu -->
+  <!-- [M7 25/12] sau cong tac cua cau hinh 5 UAV, xem uav_mot.xml; false = nhu cu (ba cong tac doi hinh khong tac dong vi lambda_form = 0) -->
+  <arg name="cuu_tat_dh" default="false"/>
+  <arg name="va_cot_du_cao" default="false"/>
+  <arg name="dung_cho" default="false"/>
+  <arg name="cho_thoang" default="false"/>
+  <arg name="dh_tranh_uav" default="false"/>
+  <arg name="dh_mot_nhuong" default="false"/>
+  <arg name="lap_lai_uav" default="false"/>   <!-- [M7 26/12] ke hoach sat tuong + UAV khac doi ke hoach -> lap lai ngay, xem uav_mot.xml; false = nhu cu -->
+  <arg name="cho_nhau" default="false"/>   <!-- [M7 26/12] UAV di truoc bay cham lai doi UAV tut lai, xem uav_mot.xml; false = nhu cu -->
+  <!-- khong dat vat can dong trong 2,6 m quanh 5 diem xuat phat va 1,5 m quanh 5 diem dich. 1,5 m quanh diem xuat phat (nhu kich ban
+       3 UAV) la qua nho: vat can chay 0,8 m/s ngay luc phat dich, UAV roi cho sau ~2,3 s nen bi dam khi con dung yen (3/10 hat, 28/12) -->
+  <arg name="no_spawn"   default="6.31,0.90,2.6;-7.51,-1.30,1.5;0.50,6.71,2.6;-1.70,-7.11,1.5;-6.84,2.98,2.6;5.64,-3.38,1.5;-5.55,-5.15,2.6;4.35,4.75,1.5;2.58,-6.44,2.6;-3.78,6.04,1.5"/>
+  <!-- giua vong tron thoang gan 5 m: cam bien co the khong thay diem nao -> van phai lam moi du doan, xem uav_mot.xml -->
+  <arg name="may_rong"   default="true"/>
+
+  <include file="$(find benchmark_tools)/launch/nhieu_uav.launch">
+    <arg name="so_uav" value="5"/> <arg name="map_file" value="$(find map_generator)/maps/OUT5.pcd"/> <arg name="may_rong" value="$(arg may_rong)"/>
+    <arg name="x0" value="6.31"/> <arg name="y0" value="0.90"/> <arg name="gx0" value="-7.51"/> <arg name="gy0" value="-1.30"/>
+    <arg name="x1" value="0.50"/> <arg name="y1" value="6.71"/> <arg name="gx1" value="-1.70"/> <arg name="gy1" value="-7.11"/>
+    <arg name="x2" value="-6.84"/> <arg name="y2" value="2.98"/> <arg name="gx2" value="5.64"/> <arg name="gy2" value="-3.38"/>
+    <arg name="x3" value="-5.55"/> <arg name="y3" value="-5.15"/> <arg name="gx3" value="4.35"/> <arg name="gy3" value="4.75"/>
+    <arg name="x4" value="2.58"/> <arg name="y4" value="-6.44"/> <arg name="gx4" value="-3.78"/> <arg name="gy4" value="6.04"/>
+    <arg name="tranh_nhau" value="$(arg tranh_nhau)"/>
+    <arg name="dyn_obs" value="$(arg dyn_obs)"/> <arg name="dyn_seed" value="$(arg dyn_seed)"/> <arg name="no_spawn" value="$(arg no_spawn)"/>
+    <arg name="dyn_var_speed" value="$(arg dyn_var_speed)"/> <arg name="dyn_var_dir" value="$(arg dyn_var_dir)"/>
+    <arg name="out_csv" value="$(arg out_csv)"/> <arg name="config" value="$(arg config)"/>
+    <arg name="trial" value="$(arg trial)"/> <arg name="timeout" value="$(arg timeout)"/>
+    <arg name="chong_tre" value="$(arg chong_tre)"/>
+    <arg name="kiem_tinh_T" value="$(arg kiem_tinh_T)"/>
+    <arg name="khan_bo_bd" value="$(arg khan_bo_bd)"/>
+    <arg name="ne_luc_max" value="$(arg ne_luc_max)"/>
+    <arg name="giu_dau" value="$(arg giu_dau)"/>
+    <arg name="giu_dau_amax" value="$(arg giu_dau_amax)"/>
+    <arg name="giu_dau_amax_khan" value="$(arg giu_dau_amax_khan)"/>
+    <arg name="tuong_that" value="$(arg tuong_that)"/>
+    <arg name="vc_cham_san" value="$(arg vc_cham_san)"/>
+    <arg name="dich_tam_mep" value="$(arg dich_tam_mep)"/>
+    <arg name="san_ao_khap" value="$(arg san_ao_khap)"/>
+    <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
+    <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/>
+    <arg name="dung_cho" value="$(arg dung_cho)"/>
+    <arg name="cho_thoang" value="$(arg cho_thoang)"/>
+    <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/>
+    <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/> <arg name="lap_lai_uav" value="$(arg lap_lai_uav)"/> <arg name="cho_nhau" value="$(arg cho_nhau)"/>
+  </include>
+</launch>
