@@ -1222,7 +1222,10 @@ bool SDFMap::neighborAt(int k, double t_abs, Eigen::Vector3d& c) const {   // [L
 }
 
 void SDFMap::neighborCallback(const nav_msgs::PathConstPtr& msg, int k) {   // [Luan van - M7a]
-  if (k >= 0 && k < (int)nb_traj_.size() && !msg->poses.empty()) nb_traj_[k] = msg;
+  if (k >= 0 && k < (int)nb_traj_.size() && !msg->poses.empty()) {
+    nb_traj_[k] = msg;
+    nb_rx_t_    = ros::Time::now().toSec();   // [M7 26/12]
+  }
 }
 
 /* [Luan van - M7a] Moi UAV hang xom thanh mot muc du doan: tru ban kinh nb_radius_, nua cao nb_half_h_, vi tri lay

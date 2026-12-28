@@ -47,6 +47,9 @@ void KinoReplanFSM::init(ros::NodeHandle& nh) {
   nh.param("fsm/stop_on_fail", stop_on_fail_, false);   // [CD2 25/10] false = ban goc (bay tiep quy dao cu)
   nh.param("fsm/hold_on_fail", hold_on_fail_, false);   // [M7 24/12] false = nhu cu
   nh.param("fsm/hold_margin", hold_margin_, 0.35);
+  nh.param("fsm/replan_on_nb", replan_on_nb_, false);   // [M7 26/12] false = nhu cu
+  nh.param("fsm/replan_on_nb_dt", replan_on_nb_dt_, 0.3);
+  if (replan_on_nb_) ROS_WARN("[M7 lap lai UAV] ke hoach sat tuong + UAV khac doi ke hoach -> lap lai ngay (cach nhau >= %.2f s)", replan_on_nb_dt_);
   nh.param("fsm/hold_clear", hold_clear_, false);   // [M7 25/12] false = chi phanh thang
   if (hold_clear_) ROS_WARN("[M7 cho thoang] phanh thang khong an toan -> bay ra cho thoang nhat roi dung (can fsm/hold_on_fail)");
   if (hold_on_fail_) ROS_WARN("[M7 dung cho] lap ke hoach that bai + quy dao cu sap cham -> phanh treo neu cho treo cach vat can dong >= %.2f m", hold_margin_);
@@ -590,6 +593,18 @@ void KinoReplanFSM::checkCollisionCallback(const ros::TimerEvent& e) {
         som_ = true;
         changeFSMExecState(REPLAN_TRAJ, "SAFETY");
       }
+      /* [M7 26/12] xem replan_on_nb_ trong kino_replan_fsm.h. lastPredTime() > nbRxTime(): du doan da co quy dao moi do. */
+      else if (replan_on_nb_ && planner_manager_->plan_wall_ < 1e8 && planner_manager_->plan_start_ == info->start_time_ &&
+               (end_pt_ - odom_pos_).norm() > no_replan_thresh_) {
+        const auto&  sm   = planner_manager_->edt_environment_->sdf_map_;
+        const double tnow = ros::Time::now().toSec();
+        if (sm->nbRxTime() > planner_manager_->plan_pred_t_ && sm->lastPredTime() > sm->nbRxTime() &&
+            tnow - planner_manager_->plan_made_t_ >= replan_on_nb_dt_) {
+          cout << "[M7 lap lai UAV] ke hoach dang bay cach tuong " << planner_manager_->plan_wall_
+               << " m, UAV khac vua doi ke hoach -> lap lai sau " << tnow - planner_manager_->plan_made_t_ << " s" << endl;
+          changeFSMExecState(REPLAN_TRAJ, "UAV KHAC");
+        }
+      }
     }
   }
 }
@@ -703,6 +718,7 @@ bool KinoReplanFSM::callKinodynamicReplan() {
     }
   }
   planner_manager_->khan_cap_ = khan_cap_;   // [CD2 10/11] A* duoc noi bien neu that bai
+  planner_manager_->form_goal_ = end_pt_;    // [M7 26/12] doi hinh cho nhau: dich that, khong phai dich cuc bo
   bool plan_success =
       planner_manager_->kinodynamicReplan(start_pt_, start_vel_, start_acc_, target, target_vel);
   planner_manager_->khan_cap_ = false;

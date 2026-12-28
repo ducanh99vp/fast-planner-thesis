@@ -91,6 +91,8 @@
   <arg name="cho_thoang" default="false"/>   <!-- [M7 25/12] phanh thang khong an toan -> bay ra cho thoang, xem uav_mot.xml -->
   <arg name="dh_tranh_uav" default="false"/>   <!-- [M7 26/12] S2 tha doi hinh khi co UAV khac tren duong ve cho, xem uav_mot.xml; false = nhu cu -->
   <arg name="dh_mot_nhuong" default="false"/>   <!-- [M7 26/12] chi UAV so hieu lon hon nhuong, xem uav_mot.xml; false = nhu cu -->
+  <arg name="lap_lai_uav" default="false"/>   <!-- [M7 26/12] ke hoach sat tuong + UAV khac doi ke hoach -> lap lai ngay, xem uav_mot.xml; false = nhu cu -->
+  <arg name="cho_nhau" default="false"/>   <!-- [M7 26/12] UAV di truoc bay cham lai doi UAV tut lai, xem uav_mot.xml; false = nhu cu -->
   <arg name="kiem_tinh_T" default="-1.0"/>   <!-- [M7 11/12] (d') kiem tinh chi trong kiem_tinh_T giay dau (xem uav_mot.xml); -1 = nhu cu -->
 
   <!-- 1. Ban do dung chung: phat /map_generator/global_cloud. init_state giu (-19; 0) nhu CD2 de ban do khong doi. -->
@@ -177,7 +179,7 @@
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
       <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
-      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/> <arg name="lap_lai_uav" value="$(arg lap_lai_uav)"/> <arg name="cho_nhau" value="$(arg cho_nhau)"/>
       <arg name="form_self" value="$(arg fs0)"/> <arg name="form_nb" value="$(arg fn0)"/>
     </include>
   </group>
@@ -193,7 +195,7 @@
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
       <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
-      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/> <arg name="lap_lai_uav" value="$(arg lap_lai_uav)"/> <arg name="cho_nhau" value="$(arg cho_nhau)"/>
       <arg name="form_self" value="$(arg fs1)"/> <arg name="form_nb" value="$(arg fn1)"/>
     </include>
   </group>
@@ -209,7 +211,7 @@
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
       <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
-      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/> <arg name="lap_lai_uav" value="$(arg lap_lai_uav)"/> <arg name="cho_nhau" value="$(arg cho_nhau)"/>
       <arg name="form_self" value="$(arg fs2)"/> <arg name="form_nb" value="$(arg fn2)"/>
     </include>
   </group>
@@ -226,7 +228,7 @@
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
       <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
-      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/> <arg name="lap_lai_uav" value="$(arg lap_lai_uav)"/> <arg name="cho_nhau" value="$(arg cho_nhau)"/>
       <arg name="form_self" value="$(arg fs3)"/> <arg name="form_nb" value="$(arg fn3)"/>
     </include>
   </group>
@@ -242,7 +244,7 @@
       <arg name="form_giu_cuoi" value="$(arg form_giu_cuoi)"/> <arg name="chan_doan" value="$(arg chan_doan)"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="form_nhin_truoc" value="$(arg form_nhin_truoc)"/> <arg name="nb_cao" value="$(arg nb_cao)"/> <arg name="form_hoi_phuc" value="$(arg form_hoi_phuc)"/>
       <arg name="form_chi_esdf" value="$(arg form_chi_esdf)"/>
       <arg name="cuu_tat_dh" value="$(arg cuu_tat_dh)"/>
-      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/>
+      <arg name="va_cot_du_cao" value="$(arg va_cot_du_cao)"/> <arg name="dung_cho" value="$(arg dung_cho)"/> <arg name="cho_thoang" value="$(arg cho_thoang)"/> <arg name="dh_tranh_uav" value="$(arg dh_tranh_uav)"/> <arg name="dh_mot_nhuong" value="$(arg dh_mot_nhuong)"/> <arg name="lap_lai_uav" value="$(arg lap_lai_uav)"/> <arg name="cho_nhau" value="$(arg cho_nhau)"/>
       <arg name="form_self" value="$(arg fs4)"/> <arg name="form_nb" value="$(arg fn4)"/>
     </include>
   </group>

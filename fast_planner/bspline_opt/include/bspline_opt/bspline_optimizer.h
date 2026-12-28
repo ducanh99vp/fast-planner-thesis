@@ -58,6 +58,8 @@ public:
   void            setParam(ros::NodeHandle& nh);
   void            setDynStart(double t_abs) { dyn_start_t_ = t_abs; }   // [CD2 P3] thoi gian tuyet doi cua t = 0
   bool            formationOn() const { return lambda_form_ > 0.0 && !form_nb_.empty(); }   // [M7b 07/12] f_F dang bat
+  const Eigen::Vector2d&              formSelf() const { return form_self_; }   // [M7 26/12 cho nhau]
+  const std::vector<Eigen::Vector2d>& formNb() const { return form_nb_; }       // [M7 26/12 cho nhau]
   void            setDynScale(double s) { dyn_scale_ = s; }              // [CD2 P3] giam f_d khi pham khoang ho tinh
   void            setDistScale(double s) { dist_scale_ = s; }            // [CD2 26/11] tang lambda2 khi sat tuong that
   void            setFormScale(double s) { form_scale_ = s; }            // [M7 23/12 han che 15] 0 = tat f_F cho ung vien cuu

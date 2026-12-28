@@ -174,6 +174,12 @@ private:
      cho treo sap bi vat can toi thi cung duoc doi cho (cach nhau >= 0,3 s). false = chi phanh thang nhu 24/12 */
   bool   hold_clear_   = false;
   double last_hold_t_  = -1.0;
+  /* [M7 26/12] Ke hoach cua hang xom ket thuc giua khe -> ban nhan coi no treo o do (sdf_map addNeighborPred) -> UAV sau chon
+     ke hoach ep sat tuong. Hang xom phat ke hoach moi 0,3-0,4 s sau nhung UAV sau chi xem lai khi bay du replan_thresh_
+     (~1,3 s), luc da o sat tuong (khe 1,2 m: S2 h18 0,257 m, S1 nhe h19 0,216 m). true: ke hoach dang bay cach tuong that <
+     dyn_post_wall_ VA co quy dao hang xom moi ma no chua biet -> lap lai ngay (cach lan lap truoc >= replan_on_nb_dt_). */
+  bool   replan_on_nb_    = false;
+  double replan_on_nb_dt_ = 0.3;
   void commitHoldTraj(const ros::Time& t0, const vector<Eigen::Vector3d>& pts, double dt);   // phat quy dao treo cho traj_server
   bool holdIfSafe(ros::Time t0);
   void publishLocalTraj();  // [Luan van - M3] gui local_data_ cho traj_server

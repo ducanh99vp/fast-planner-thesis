@@ -78,6 +78,15 @@ void FastPlannerManager::initPlanModules(ros::NodeHandle& nh) {
   nh.param("manager/keep_start_amax_khan", keep_start_amax_khan_, -1.0);   // [M7 15/12] (i) tran theo ngu canh
   if (keep_start_ && keep_start_amax_khan_ > 0.0)
     ROS_WARN("[M7 15/12] (i) tran theo ngu canh: khan cap %.2f m/s2, con lai %.2f m/s2", keep_start_amax_khan_, keep_start_amax_);
+  nh.param("manager/form_wait", form_wait_, false);   // [M7 26/12] doi hinh cho nhau
+  nh.param("manager/form_wait_lo", form_wait_lo_, 2.0);
+  nh.param("manager/form_wait_hi", form_wait_hi_, 4.0);
+  nh.param("manager/form_wait_vmin", form_wait_vmin_, 0.6);
+  nh.param("manager/form_wait_dyn", form_wait_dyn_, 0.35);
+  nh.param("manager/form_wait_near", form_wait_near_, 3.0);
+  if (form_wait_)
+    ROS_WARN("[M7 cho nhau] di truoc UAV cham nhat > %.1f m thi giam toc, >= %.1f m con %.2f m/s; khong cham khi VC < %.2f m", form_wait_lo_, form_wait_hi_,
+             form_wait_vmin_, form_wait_dyn_);
   nh.param("astar/z_min", guide_zmin_, -1e5);                       // [CD2 25/11] cung dai voi A* toan cuc
   nh.param("astar/z_max", guide_zmax_, 1e5);
   if (guide_zclamp_)
@@ -397,6 +406,31 @@ bool FastPlannerManager::dynVelChanged(int& id_out, double& dv_out, double& d_ou
 
 // SECTION kinodynamic replanning
 
+double FastPlannerManager::formWaitSpeed(const Eigen::Vector3d& p, const Eigen::Vector3d& v, double t_abs) {   // [M7 26/12]
+  const auto&  opt = bspline_optimizers_[0];
+  const auto&  sm  = edt_environment_->sdf_map_;
+  const double r   = (form_goal_ - p).head<2>().norm();
+  if (!opt->formationOn() || r < form_wait_near_) return -1.0;
+  double truoc = 0.0;
+  for (size_t k = 0; k < opt->formNb().size(); ++k) {
+    Eigen::Vector3d c;
+    if (!sm->neighborAt((int)k, t_abs, c)) continue;
+    const Eigen::Vector2d dich_k = form_goal_.head<2>() + opt->formNb()[k] - opt->formSelf();
+    truoc = std::max(truoc, (dich_k - c.head<2>()).norm() - r);
+  }
+  if (truoc <= form_wait_lo_) return -1.0;
+  double d = 1e9;
+  for (double t = 0.0; t <= 2.0 + 1e-6; t += 0.1) d = std::min(d, sm->dynPredMinDistObs(p + v * t, t_abs + t));
+  if (d < form_wait_dyn_) {
+    cout << "[M7 cho nhau] di truoc " << truoc << " m nhung vat can dong gan (" << d << " m) -> khong cham lai" << endl;
+    return -1.0;
+  }
+  const double s  = std::min(1.0, (truoc - form_wait_lo_) / std::max(1e-6, form_wait_hi_ - form_wait_lo_));
+  const double vs = pp_.max_vel_ - s * (pp_.max_vel_ - form_wait_vmin_);
+  cout << "[M7 cho nhau] di truoc UAV cham nhat " << truoc << " m -> toc do toi da " << vs << " m/s" << endl;
+  return vs;
+}
+
 bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vector3d start_vel,
                                            Eigen::Vector3d start_acc, Eigen::Vector3d end_pt,
                                            Eigen::Vector3d end_vel) {
@@ -419,6 +453,8 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
      van mo ta quy dao cu ma traj_server dang bay; truoc day moc bi doi ngay tu dau ham nen moi
      phep tinh sau that bai (t = now - start_time) deu lech. */
   const ros::Time new_start_time = desired_start_time_.isZero() ? ros::Time::now() : desired_start_time_;
+  const double t_du_doan = edt_environment_->sdf_map_->lastPredTime();   // [M7 26/12] du doan ma lan lap nay dung
+  double       s_ke_hoach = 1e9;                                          // [M7 26/12] tuong that cua ke hoach duoc chon neu < nguong
   desired_start_time_            = ros::Time(0);
   double t_search = 0.0, t_opt = 0.0, t_adjust = 0.0;
 
@@ -446,11 +482,17 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
            << " s) -> toc do toi da " << pp_.dyn_slow_vel_ << " m/s" << endl;
   }
   kino_path_finder_->setSlowVel(cham ? pp_.dyn_slow_vel_ : -1.0);
+  const double v_cho = (form_wait_ && !khan_cap_) ? formWaitSpeed(start_pt, start_vel, new_start_time.toSec()) : -1.0;   // [M7 26/12]
+  if (v_cho > 0.0) kino_path_finder_->setSlowVel(cham ? std::min(v_cho, pp_.dyn_slow_vel_) : v_cho);
 
   int status = kino_path_finder_->search(start_pt, start_vel, start_acc, end_pt, end_vel, true);
 
   if (status == KinodynamicAstar::NO_PATH) {
     cout << "[kino replan]: kinodynamic search fail!" << endl;
+    if (v_cho > 0.0) {   // [M7 26/12] cho nhau khong duoc lam mat duong: tim lai o toc do binh thuong
+      kino_path_finder_->setSlowVel(cham ? pp_.dyn_slow_vel_ : -1.0);
+      cout << "[M7 cho nhau] bay cham khong tim duoc duong -> tim lai o toc do binh thuong" << endl;
+    }
 
     // retry searching with discontinuous initial state
     kino_path_finder_->reset();
@@ -885,6 +927,7 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
         pos = b_tot, ratio = r_tot;
         if (d_ke_hoach < 1e8) d_ke_hoach = d_tot;
       }
+      if (!dat) s_ke_hoach = doi ? s_tot : s_chon;   // [M7 26/12]
       cout << "[CD2 tuong] ke hoach cach tuong that " << s_chon << " < " << W
            << (dat ? " -> dat voi lambda2 x" : (doi ? " -> khong dat, lay xa nhat lambda2 x" : " -> khong ung vien nao tot hon, giu x"))
            << (doi ? k_tot : 1.0) << (doi && tat_dh ? " (tat doi hinh)" : "") << " | tuong " << s_chon << " -> " << (doi ? s_tot : s_chon) << ", du doan " << d_chon
@@ -954,6 +997,10 @@ bool FastPlannerManager::kinodynamicReplan(Eigen::Vector3d start_pt, Eigen::Vect
   // save planned results
 
   local_data_.start_time_    = new_start_time;   // [CD2 16/10]
+  plan_wall_   = s_ke_hoach;   // [M7 26/12] xem planner_manager.h
+  plan_start_  = new_start_time;
+  plan_made_t_ = ros::Time::now().toSec();
+  plan_pred_t_ = t_du_doan;
   local_data_.position_traj_ = pos;
 
   double t_total = t_search + t_opt + t_adjust;

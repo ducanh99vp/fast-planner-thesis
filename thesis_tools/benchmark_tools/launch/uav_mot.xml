@@ -32,6 +32,8 @@
   <arg name="form_chi_esdf" default="false"/>   <!-- [M7b 21/12] true = S2 chi dung ESDF, bo vat can dong (optimization/form_static_only) -->
   <arg name="dh_tranh_uav" default="false"/>   <!-- [M7 26/12] true = S2 tha doi hinh khi co UAV khac tren duong ve cho (optimization/form_avoid_uav) -->
   <arg name="dh_mot_nhuong" default="false"/>   <!-- [M7 26/12] true (can dh_tranh_uav) = chi UAV so hieu lon hon nhuong (optimization/form_yield_one) -->
+  <arg name="lap_lai_uav" default="false"/>   <!-- [M7 26/12] true = ke hoach dang bay sat tuong ma UAV khac vua phat ke hoach moi thi lap lai ngay (fsm/replan_on_nb) -->
+  <arg name="cho_nhau" default="false"/>   <!-- [M7 26/12] true = UAV di truoc UAV cham nhat > 2 m thi bay cham lai, >= 4 m con 0,6 m/s (manager/form_wait); chi khi giu doi hinh -->
   <arg name="may_rong" default="false"/>   <!-- [M7b 08/12] true = dam may rong van lam moi du doan (sdf_map/empty_cloud_pred) -->
   <arg name="chan_doan" default="false"/>   <!-- [M7b 08/12] true = in luc tung thanh phan (optimization/debug_terms) -->
   <arg name="form_d_lo"  default="0.4"/>
@@ -200,6 +202,8 @@
   <param name="fast_planner_node/sdf_map/dyn_static_full" value="$(arg va_cot_du_cao)" type="bool"/>   <!-- [M7 24/12] -->
   <param name="fast_planner_node/fsm/hold_on_fail" value="$(arg dung_cho)" type="bool"/>   <!-- [M7 24/12] -->
   <param name="fast_planner_node/fsm/hold_clear" value="$(arg cho_thoang)" type="bool"/>   <!-- [M7 25/12] -->
+  <param name="fast_planner_node/fsm/replan_on_nb" value="$(arg lap_lai_uav)" type="bool"/>   <!-- [M7 26/12] -->
+  <param name="fast_planner_node/manager/form_wait" value="$(arg cho_nhau)" type="bool"/>   <!-- [M7 26/12] -->
   <param name="fast_planner_node/manager/form_off_rescue" value="$(arg cuu_tat_dh)" type="bool"/>   <!-- [M7 23/12] -->
   <param name="fast_planner_node/optimization/form_recover_rate" value="$(arg form_hoi_phuc)" type="double"/>   <!-- [M7b 08/12] -->
   <param name="fast_planner_node/optimization/form_d_lo"  value="$(arg form_d_lo)" type="double"/>

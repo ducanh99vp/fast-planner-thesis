@@ -137,6 +137,18 @@ public:
      lambda2 nen luc keo ve vi tri doi hinh bi chan van con -> planner bay ke hoach vi pham (c23s2es h34, h37; S1 c16 h5, h14).
      false = nhu cu. */
   bool form_off_rescue_ = false;
+  /* [M7 26/12] cua ke hoach vi tri dang bay (do kinodynamicReplan luu): khoang cach tuong that nho nhat (1e9 = dat nguong /
+     khong kiem), moc bat dau (de nhan ra quy dao phanh / cat canh thay no), luc luu, va luc du doan ma no da dung */
+  double    plan_wall_ = 1e9, plan_made_t_ = -1.0, plan_pred_t_ = -1.0;
+  ros::Time plan_start_;
+  /* [M7 26/12] Doi hinh cho nhau: UAV di truoc UAV cham nhat (theo quang con lai toi cho rieng o dich) hon form_wait_lo_ (m)
+     thi A* lap o toc do thap: giam tuyen tinh tu max_vel toi form_wait_vmin_ (m/s) khi di truoc >= form_wait_hi_. UAV cham nhat
+     khong bao gio cham lai (khong ket cho nhau); khong dung han (UAV treo de bi vat can dong dam). Bo qua khi khan cap, khi bay
+     thang se cach vat can dong < form_wait_dyn_ trong 2 s, khi con cach dich < form_wait_near_. Chi khi f_F bat. false = nhu cu. */
+  bool            form_wait_ = false;
+  double          form_wait_lo_ = 2.0, form_wait_hi_ = 4.0, form_wait_vmin_ = 0.6, form_wait_dyn_ = 0.35, form_wait_near_ = 3.0;
+  Eigen::Vector3d form_goal_ = Eigen::Vector3d::Zero();   // dich that cua UAV nay (FSM dat truoc moi lan lap)
+  double          formWaitSpeed(const Eigen::Vector3d& p, const Eigen::Vector3d& v, double t_abs);   // < 0 = khong cham
   int    late_discard_max_ = 2, late_discards_ = 0;
   bool globalPathFree(const vector<Eigen::Vector3d>& path, size_t from);   // [CD1]
   bool segmentFree(const Eigen::Vector3d& a, const Eigen::Vector3d& b);    // [CD1]

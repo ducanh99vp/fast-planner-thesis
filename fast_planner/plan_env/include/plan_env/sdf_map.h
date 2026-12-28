@@ -239,6 +239,9 @@ public:
   void   setDynUncOff(bool b) { dyn_unc_off_ = b; }
   /* [Luan van - M7b] vi tri du doan cua UAV hang xom thu k (thu tu trong sdf_map/neighbors) tai t_abs; false = chua co */
   bool   neighborAt(int k, double t_abs, Eigen::Vector3d& c) const;
+  /* [M7 26/12] luc nhan quy dao moi gan nhat cua mot UAV hang xom / luc du doan duoc lam moi gan nhat (dong ho ROS) */
+  double nbRxTime() const { return nb_rx_t_; }
+  double lastPredTime() const { return last_pred_t_; }
   /* [Luan van - M7b S2] nhu dynPredMinDist nhung BO cac UAV hang xom (chi vat can dong that) */
   double dynPredMinDistObs(const Eigen::Vector3d& p, double t_abs) const;
   /* [M7 24/12] nhu dynPredMinDist nhung KHONG vung bat dinh va bo nhanh "di thang xuyen cot": khoang cach theo duong du
@@ -382,6 +385,7 @@ private:
      hang xom, danh sach lay tu tham so sdf_map/neighbors (rong = he mot UAV). */
   std::vector<ros::Subscriber> nb_subs_;
   std::vector<nav_msgs::PathConstPtr> nb_traj_;
+  double nb_rx_t_ = -1.0;   // [M7 26/12]
   void neighborCallback(const nav_msgs::PathConstPtr& msg, int k);
   void addNeighborPred(double tnow);
   /* [M7 24/12] cot luoi (ix, iy) co o tinh nao trong lop iz0..iz1 khong; nho ket qua trong mot lan updateDynPred */
