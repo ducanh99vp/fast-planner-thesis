@@ -988,7 +988,9 @@ bool SDFMap::footHitsStatic(const DynObjState& o, const Eigen::Vector3d& c) {
   const double orr = std::max(0.05, 0.5 * o.scale(0) - inf);
   for (double x = c(0) - ox; x <= c(0) + ox + 1e-9; x += 0.5 * mp_.resolution_)
     for (double y = c(1) - oy; y <= c(1) + oy + 1e-9; y += 0.5 * mp_.resolution_) {
-      if (o.type == 3 && (x - c(0)) * (x - c(0)) + (y - c(1)) * (y - c(1)) > orr * orr) continue;
+      /* [M7 29/12] + 1e-9: tru d 0,5 phinh 0,2 -> orr = 0,05 = dung buoc quet, 4 diem ria nam DUNG tren bien; lam tron loai mat
+         diem -> khong thay mep cot -> sot cu quay dau (h5cv5s0 h14; 160 luot: sot 90/4515 -> 2) */
+      if (o.type == 3 && (x - c(0)) * (x - c(0)) + (y - c(1)) * (y - c(1)) > orr * orr + 1e-9) continue;
       const Eigen::Vector3d q(x, y, c(2));
       if (mp_.dyn_static_full_) {   // [M7 24/12]
         Eigen::Vector3i id;

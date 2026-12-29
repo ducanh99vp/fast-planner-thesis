@@ -42,7 +42,9 @@
   <arg name="form_giu_cuoi" default="false"/>   <!-- [M7b 07/12] xem uav_mot.xml -->
   <arg name="form_nhin_truoc" default="false"/>   <!-- [M7b 08/12 b2] xem uav_mot.xml -->
   <arg name="form_chi_esdf" default="false"/>   <!-- [M7b 21/12] xem uav_mot.xml -->
-  <arg name="nb_cao" default="1.5"/>   <!-- [M7b 08/12] MAC DINH 1,5 cho moi kich ban nhieu UAV: tru hang xom cao 3 m -> cam bay chong tren/duoi (downwash ngoai thuc te); 0,267 = ket qua truoc 08/12 -->
+  <!-- [M7 29/12] nua chieu cao tru UAV hang xom (m): 5,0 = suot chieu cao ban do (5 m) -> khong con khe nao de bay ngay tren / duoi UAV khac.
+       Truoc 29/12 la 1,5: UAV bay o z 0,3 - 4 m nen hai chiec lech cao > 1,5 + 0,267 m khong coi nhau la vuong (5/160 luot rung cot bay chong). -->
+  <arg name="nb_cao" default="5.0"/>
   <arg name="form_hoi_phuc" default="-1.0"/>   <!-- [M7b 08/12] xem uav_mot.xml -->
 
   <include file="$(find benchmark_tools)/launch/nhieu_uav.launch">

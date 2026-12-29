@@ -45,8 +45,10 @@
   <!-- giua vong tron thoang gan 5 m: cam bien co the khong thay diem nao -> van phai lam moi du doan, xem uav_mot.xml -->
   <arg name="may_rong"   default="true"/>
 
+  <arg name="nb_cao"     default="5.0"/>   <!-- [M7 29/12] tru UAV hang xom cao suot ban do, xem kich_ban_ngoi_sao.launch (truoc 29/12: 1,5) -->
+
   <include file="$(find benchmark_tools)/launch/nhieu_uav.launch">
-    <arg name="so_uav" value="5"/> <arg name="map_file" value="$(find map_generator)/maps/OUT5.pcd"/> <arg name="may_rong" value="$(arg may_rong)"/>
+    <arg name="so_uav" value="5"/> <arg name="map_file" value="$(find map_generator)/maps/OUT5.pcd"/> <arg name="may_rong" value="$(arg may_rong)"/> <arg name="nb_cao" value="$(arg nb_cao)"/>
     <arg name="x0" value="6.31"/> <arg name="y0" value="0.90"/> <arg name="gx0" value="-7.51"/> <arg name="gy0" value="-1.30"/>
     <arg name="x1" value="0.50"/> <arg name="y1" value="6.71"/> <arg name="gx1" value="-1.70"/> <arg name="gy1" value="-7.11"/>
     <arg name="x2" value="-6.84"/> <arg name="y2" value="2.98"/> <arg name="gx2" value="5.64"/> <arg name="gy2" value="-3.38"/>
